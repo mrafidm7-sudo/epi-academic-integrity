@@ -157,7 +157,10 @@ function recordLog(username, action, resource_type, details, resource_id = null)
   writeJson(STORAGE_KEYS.LOGS, logs.slice(0, 120));
 }
 
-// ---------- Web Crypto PBKDF2-HMAC-SHA256 Auth ----------
+// ---------- Web Crypto PBKDF2-HMAC-SHA256 Auth + Lockout Protection ----------
+
+const LOCKOUT_KEY = 'epi_auth_lock_v1';
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 async function pbkdf2Hex(password, salt, iterations) {
   const enc = new TextEncoder();
@@ -187,6 +190,17 @@ async function createPasswordHash(password) {
   const salt = randomId().replace(/-/g, '').slice(0, 24);
   const hex = await pbkdf2Hex(password, salt, 200000);
   return `pbkdf2_sha256$200000$${salt}$${hex}`;
+}
+
+function checkLockout() {
+  const state = readJson(LOCKOUT_KEY, { fails: 0, until: 0 });
+  if (state.until && Date.now() < state.until) {
+    const secs = Math.ceil((state.until - Date.now()) / 1000);
+    throw new Error(
+      `تم قفل الدخول مؤقتاً بعد محاولات خاطئة متكررة. حاول مجدداً بعد ${secs} ثانية / Temporarily locked (${secs}s remaining)`
+    );
+  }
+  return state;
 }
 
 // ---------- Text Utilities & Bilingual Stemming ----------
@@ -1178,23 +1192,31 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
 
 export const standaloneEngine = {
   async login(username, password) {
+    const lockState = checkLockout();
     const storedHash = localStorage.getItem(STORAGE_KEYS.AUTH_HASH) || DEFAULT_PASSWORD_HASH;
     const okUser = username.trim().toLowerCase() === DEFAULT_ADMIN_USERNAME.toLowerCase();
     const okPass = okUser && (await verifyPassword(password, storedHash));
     if (!okPass) {
-      recordLog(username, 'LOGIN_FAILED', 'auth', 'Invalid credentials');
-      throw new Error('اسم الدخول أو رمز المرور غير صحيح / Invalid username or password');
+      const nextFails = (lockState.fails || 0) + 1;
+      const until = nextFails >= 5 ? Date.now() + 30_000 : 0;
+      writeJson(LOCKOUT_KEY, { fails: nextFails >= 5 ? 0 : nextFails, until });
+      recordLog(username || 'unknown', 'LOGIN_FAILED', 'auth', 'Unauthorized login attempt blocked');
+      throw new Error('اسم الدخول أو كلمة المرور غير صحيحة / Invalid username or password');
     }
+    writeJson(LOCKOUT_KEY, { fails: 0, until: 0 });
     const user = { username: DEFAULT_ADMIN_USERNAME, display_name: DEFAULT_ADMIN_DISPLAY, role: 'admin' };
     const token = `epi-local-${randomId()}`;
-    writeJson(STORAGE_KEYS.SESSION, { token, user });
-    recordLog(user.username, 'LOGIN_SUCCESS', 'auth', 'Authorized EPI access');
+    writeJson(STORAGE_KEYS.SESSION, { token, user, expiresAt: Date.now() + SESSION_TTL_MS });
+    recordLog(user.username, 'LOGIN_SUCCESS', 'auth', 'Authorized EPI access granted');
     return { access_token: token, token_type: 'bearer', user };
   },
 
   async me() {
     const sess = readJson(STORAGE_KEYS.SESSION, null);
-    if (!sess?.user) throw new Error('Unauthorized');
+    if (!sess?.user || (sess.expiresAt && Date.now() > sess.expiresAt)) {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      throw new Error('Unauthorized');
+    }
     return { user: sess.user };
   },
 

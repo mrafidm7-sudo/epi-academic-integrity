@@ -10,10 +10,12 @@ import {
   Cpu,
   BookOpenCheck,
   Award,
+  Smartphone,
+  Monitor,
 } from 'lucide-react';
 import { epiApi, setStoredToken } from '../api';
 
-export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
+export default function LoginGate({ t, lang, platformMode, onToggleLang, onAuthenticated }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -29,7 +31,10 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
       setStoredToken(data.access_token);
       onAuthenticated(data.user);
     } catch (err) {
-      setError(err.message || (lang === 'ar' ? 'تعذّر تسجيل الدخول' : 'Authentication failed'));
+      setError(
+        err.message ||
+          (lang === 'ar' ? 'اسم الدخول أو كلمة المرور غير صحيحة' : 'Invalid username or password')
+      );
     } finally {
       setLoading(false);
     }
@@ -40,12 +45,16 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
       <section className="gate-brand-pane">
         <div>
           <div className="gate-emblem-row">
-            <div className="epi-monogram">EPI</div>
+            <img
+              src="./epi-logo.png"
+              alt="EPI Crest"
+              className="epi-logo-img lg"
+            />
             <div>
-              <div style={{ fontWeight: 700, fontSize: 16, letterSpacing: '0.03em' }}>
-                Electronic Plagiarism &amp; Integrity
+              <div style={{ fontWeight: 700, fontSize: 18, letterSpacing: '0.04em', color: '#ffffff' }}>
+                EPI — Electronic Plagiarism &amp; Integrity
               </div>
-              <div style={{ fontSize: 12.5, color: '#a6b0c3' }}>{t.slogan}</div>
+              <div style={{ fontSize: 12.5, color: '#9fb0c7', marginTop: 2 }}>{t.slogan}</div>
             </div>
           </div>
 
@@ -58,52 +67,66 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
           <div className="gate-pillars">
             <div className="gate-pillar">
               <div className="gate-pillar-title">
-                <FileSearch size={16} />
+                <FileSearch size={16} style={{ color: '#f87171' }} />
                 <span>{lang === 'ar' ? 'فحص الاستلال والتشابه العلمي' : 'Plagiarism & Similarity'}</span>
               </div>
               <p className="gate-pillar-desc">
                 {lang === 'ar'
-                  ? 'حرفي وجزئي ودلالي وإعادة صياغة عبر 7 محركات متكاملة.'
-                  : 'Exact, partial, semantic, and paraphrase verification across 7 engines.'}
+                  ? 'حرفي وجزئي ودلالي وإعادة صياغة عبر 7 محركات تحليل مستقلة.'
+                  : 'Exact, partial, semantic, and paraphrase checks across 7 modular engines.'}
               </p>
             </div>
             <div className="gate-pillar">
               <div className="gate-pillar-title">
-                <Cpu size={16} />
+                <Cpu size={16} style={{ color: '#22d3ee' }} />
                 <span>{lang === 'ar' ? 'فحص الذكاء الاصطناعي المستقل' : 'Independent AI Detection'}</span>
               </div>
               <p className="gate-pillar-desc">
                 {lang === 'ar'
-                  ? 'تحليل إحصائي ولغوي مستقل لكل فقرة بالعربية والإنجليزية.'
-                  : 'Calibrated bilingual Arabic & English paragraph-level probability.'}
+                  ? 'تحليل إحصائي ولغوي لكل فقرة بمعايرة منفصلة للعربية والإنجليزية.'
+                  : 'Calibrated Arabic & English paragraph-level probability and signals.'}
               </p>
             </div>
             <div className="gate-pillar">
               <div className="gate-pillar-title">
-                <BookOpenCheck size={16} />
+                <BookOpenCheck size={16} style={{ color: '#34d399' }} />
                 <span>{lang === 'ar' ? 'مصادر أكاديمية مفتوحة' : 'Open Scholarly Sources'}</span>
               </div>
               <p className="gate-pillar-desc">
-                OpenAlex · Crossref · Semantic Scholar · DOAJ · OpenAIRE · arXiv
+                OpenAlex · Crossref · DOAJ · Wikipedia · Internal Repository
               </p>
             </div>
             <div className="gate-pillar">
               <div className="gate-pillar-title">
-                <Award size={16} />
-                <span>{lang === 'ar' ? 'تقارير احترافية مجانية' : 'Free Turnitin-Style PDFs'}</span>
+                <Award size={16} style={{ color: '#fbbf24' }} />
+                <span>{lang === 'ar' ? 'حماية دخول مشفّرة بالكامل' : 'Encrypted Private Access'}</span>
               </div>
               <p className="gate-pillar-desc">
                 {lang === 'ar'
-                  ? 'تمييز لوني ومقارنة المصادر وتصدير PDF جاهز للطباعة مجاناً.'
-                  : 'Color-coded matches, source links, and print-ready PDF exports.'}
+                  ? 'بوابة دخول إلزامية مشفّرة بـ PBKDF2-SHA256 تمنع أي وصول غير مصرّح به.'
+                  : 'Mandatory PBKDF2-SHA256 access gate preventing unauthorized entry.'}
               </p>
             </div>
           </div>
         </div>
 
         <div className="gate-footer-credit">
-          <span>EPI — {t.developer}</span>
-          <span>{t.freeBadge}</span>
+          <span>EPI v2.0 — {t.developer}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {platformMode === 'iphone' ? (
+              <>
+                <Smartphone size={14} />
+                <span>iPhone Edition</span>
+              </>
+            ) : platformMode === 'windows' ? (
+              <>
+                <Monitor size={14} />
+                <span>Windows 11 Desktop Edition</span>
+              </>
+            ) : (
+              <span>{t.freeBadge}</span>
+            )}
+          </span>
         </div>
       </section>
 
@@ -116,11 +139,17 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
         </div>
 
         <div className="gate-card">
-          <div className="gate-card-badge">
-            <ShieldCheck size={15} />
-            <span>{t.gateBadge}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
+            <img src="./epi-logo.png" alt="EPI Logo" className="epi-logo-img md" />
+            <div>
+              <div className="gate-card-badge" style={{ marginBottom: 6 }}>
+                <ShieldCheck size={14} />
+                <span>{t.gateBadge}</span>
+              </div>
+              <h2 style={{ margin: 0, fontSize: 20 }}>{t.gateTitle}</h2>
+            </div>
           </div>
-          <h2>{t.gateTitle}</h2>
+
           <p className="gate-card-hint">{t.gateHint}</p>
 
           {error && (
@@ -130,7 +159,7 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} autoComplete="off">
             <div className="form-group">
               <label className="form-label" htmlFor="epi-username">
                 {t.usernameLabel}
@@ -142,17 +171,20 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
                   className="input"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Dr. MOHAMMED RAFID"
+                  placeholder={t.usernamePlaceholder}
                   autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
-                  style={{ paddingInlineStart: 38 }}
+                  style={{ paddingInlineStart: 40 }}
                 />
                 <User
                   size={16}
                   style={{
                     position: 'absolute',
                     top: '50%',
-                    insetInlineStart: 12,
+                    insetInlineStart: 13,
                     transform: 'translateY(-50%)',
                     color: 'var(--text-muted)',
                   }}
@@ -171,17 +203,17 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
                   className="input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••"
+                  placeholder={t.passwordPlaceholder}
                   autoComplete="current-password"
                   required
-                  style={{ paddingInlineStart: 38, paddingInlineEnd: 40 }}
+                  style={{ paddingInlineStart: 40, paddingInlineEnd: 42 }}
                 />
                 <Lock
                   size={16}
                   style={{
                     position: 'absolute',
                     top: '50%',
-                    insetInlineStart: 12,
+                    insetInlineStart: 13,
                     transform: 'translateY(-50%)',
                     color: 'var(--text-muted)',
                   }}
@@ -199,7 +231,7 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
                     background: 'transparent',
                     color: 'var(--text-muted)',
                     cursor: 'pointer',
-                    padding: 4,
+                    padding: 5,
                   }}
                 >
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -211,7 +243,7 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
               id="epi-login-submit"
               type="submit"
               className="btn btn-primary btn-lg"
-              style={{ width: '100%', marginTop: 8 }}
+              style={{ width: '100%', marginTop: 10 }}
               disabled={loading}
             >
               <ShieldCheck size={18} />
@@ -230,7 +262,7 @@ export default function LoginGate({ t, lang, onToggleLang, onAuthenticated }) {
             }}
           >
             <div>EPI — Electronic Plagiarism &amp; Integrity</div>
-            <div style={{ fontWeight: 600, color: 'var(--text-secondary)', marginTop: 2 }}>
+            <div style={{ fontWeight: 600, color: 'var(--text-secondary)', marginTop: 3 }}>
               {t.developer}
             </div>
           </div>

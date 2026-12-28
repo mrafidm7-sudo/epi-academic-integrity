@@ -35,15 +35,16 @@
 
 ---
 
-## روابط التثبيت والتشغيل على مختلف المنصات | Cross-Platform Install & Deploy Links
+## روابط التثبيت والتشغيل المحدّثة (الإصدار 2.0) | Live Platform Links
 
-| المنصة | الرابط / طريقة التثبيت |
+| المنصة | الرابط المباشر |
 |---|---|
+| **رابط الآيفون المخصّص (iPhone Edition)** | https://mrafidm7-sudo.github.io/epi-academic-integrity/iphone/ |
+| **رابط حاسوب ويندوز 11 المخصّص (Windows 11 Edition)** | https://mrafidm7-sudo.github.io/epi-academic-integrity/windows/ |
+| **الرابط الرئيسي الشامل (جميع الأجهزة)** | https://mrafidm7-sudo.github.io/epi-academic-integrity/ |
 | **نشر سحابي مجاني بضغطة واحدة (Render)** | [نشر EPI مجاناً على Render](https://render.com/deploy?repo=https://github.com/mrafidm7-sudo/epi-academic-integrity) |
-| **نشر سحابي مجاني (Koyeb)** | [نشر EPI على Koyeb](https://app.koyeb.com/deploy?type=git&repository=github.com/mrafidm7-sudo/epi-academic-integrity&branch=main&builder=dockerfile&name=epi-academic-integrity) |
-| **تشغيل سحابي فوري بدون تثبيت (GitHub Codespaces)** | [فتح EPI في Codespaces](https://codespaces.new/mrafidm7-sudo/epi-academic-integrity) |
-| **تحميل مباشر للحاسوب (Windows / macOS / Linux)** | [تحميل الحزمة الكاملة ZIP](https://github.com/mrafidm7-sudo/epi-academic-integrity/archive/refs/heads/main.zip) ثم تشغيل `install_windows.bat` (لويندوز) أو `./install_macos_linux.sh` (لماك ولينكس) |
-| **الهواتف والأجهزة اللوحية (Android / iPhone / iPad)** | يدعم البرنامج تقنية **PWA**؛ بعد نشره عبر رابط Render أعلاه، افتح الرابط من المتصفح واختر **"إضافة إلى الشاشة الرئيسية / Install App"** لتثبيته كتطبيق بأيقونة EPI |
+| **تشغيل سحابي فوري (GitHub Codespaces)** | [فتح EPI في Codespaces](https://codespaces.new/mrafidm7-sudo/epi-academic-integrity) |
+| **تحميل محلي للحاسوب (Windows 11 / macOS / Linux)** | [تحميل الحزمة الكاملة ZIP](https://github.com/mrafidm7-sudo/epi-academic-integrity/archive/refs/heads/main.zip) ثم تشغيل `install_windows.bat` أو `./install_macos_linux.sh` |
 
 ---
 

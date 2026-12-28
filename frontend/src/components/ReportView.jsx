@@ -29,6 +29,39 @@ const SIGNAL_LABELS = {
   structural_symmetry: { ar: 'التناظر البنائي لبدايات الجمل', en: 'Structural & Opening Symmetry' },
 };
 
+function RadialGauge({ value, color }) {
+  const num = typeof value === 'number' && !Number.isNaN(value) ? Math.max(0, Math.min(100, value)) : null;
+  const r = 26;
+  const circ = 2 * Math.PI * r;
+  const offset = num === null ? circ : circ * (1 - num / 100);
+  return (
+    <svg className="radial-gauge" viewBox="0 0 68 68" aria-hidden="true">
+      <circle className="radial-gauge-bg" cx="34" cy="34" r={r} />
+      <circle
+        className="radial-gauge-fg"
+        cx="34"
+        cy="34"
+        r={r}
+        stroke={color}
+        strokeDasharray={circ}
+        strokeDashoffset={offset}
+        transform="rotate(-90 34 34)"
+      />
+      <text
+        x="34"
+        y="38"
+        textAnchor="middle"
+        fontSize="12.5"
+        fontWeight="700"
+        fontFamily="var(--font-mono)"
+        fill={num === null ? 'var(--text-muted)' : color}
+      >
+        {num === null ? '—' : `${Math.round(num)}%`}
+      </text>
+    </svg>
+  );
+}
+
 export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }) {
   const [selectedMatchId, setSelectedMatchId] = useState(null);
   const [filterSourceId, setFilterSourceId] = useState(null);
@@ -174,17 +207,20 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
           </div>
         )}
 
-        {/* THREE INDEPENDENT INDICATORS (Section 6) */}
+        {/* THREE INDEPENDENT INDICATORS WITH RADIAL GAUGES (Section 6) */}
         <div className="kpi-grid-3" style={{ marginBottom: 0 }}>
           <div className="kpi-card sim">
             <div className="kpi-label">
               <span>{t.simIndex}</span>
               <span className="mono" style={{ fontSize: 11 }}>Similarity Index</span>
             </div>
-            <div className="kpi-value sim">
-              {indicators.similarity_index !== null && indicators.similarity_index !== undefined
-                ? `${indicators.similarity_index}%`
-                : '—'}
+            <div className="kpi-card-gauge">
+              <div className="kpi-value sim">
+                {indicators.similarity_index !== null && indicators.similarity_index !== undefined
+                  ? `${indicators.similarity_index}%`
+                  : '—'}
+              </div>
+              <RadialGauge value={indicators.similarity_index} color="var(--sim-primary)" />
             </div>
             <p className="kpi-note">
               {isPlag
@@ -202,10 +238,13 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               <span>{t.aiIndex}</span>
               <span className="mono" style={{ fontSize: 11 }}>AI Detection</span>
             </div>
-            <div className="kpi-value ai">
-              {indicators.ai_detection_indicator !== null && indicators.ai_detection_indicator !== undefined
-                ? `${indicators.ai_detection_indicator}%`
-                : '—'}
+            <div className="kpi-card-gauge">
+              <div className="kpi-value ai">
+                {indicators.ai_detection_indicator !== null && indicators.ai_detection_indicator !== undefined
+                  ? `${indicators.ai_detection_indicator}%`
+                  : '—'}
+              </div>
+              <RadialGauge value={indicators.ai_detection_indicator} color="var(--ai-primary)" />
             </div>
             <p className="kpi-note">
               {!isPlag
@@ -225,10 +264,13 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                 {isPlag ? 'Unmatched Text' : 'Human Likelihood'}
               </span>
             </div>
-            <div className="kpi-value unmatched">
-              {indicators.unmatched_text_indicator !== null && indicators.unmatched_text_indicator !== undefined
-                ? `${indicators.unmatched_text_indicator}%`
-                : '—'}
+            <div className="kpi-card-gauge">
+              <div className="kpi-value unmatched">
+                {indicators.unmatched_text_indicator !== null && indicators.unmatched_text_indicator !== undefined
+                  ? `${indicators.unmatched_text_indicator}%`
+                  : '—'}
+              </div>
+              <RadialGauge value={indicators.unmatched_text_indicator} color="var(--unmatched-primary)" />
             </div>
             <p className="kpi-note">
               {lang === 'ar'

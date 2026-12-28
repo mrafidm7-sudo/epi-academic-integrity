@@ -14,6 +14,9 @@ import {
   Menu,
   X,
   UserCheck,
+  Download,
+  Smartphone,
+  Monitor,
 } from 'lucide-react';
 import { epiApi, getStoredToken, setStoredToken } from './api';
 import { TRANSLATIONS } from './i18n';
@@ -25,7 +28,17 @@ import StatsBenchmarks from './components/StatsBenchmarks';
 import SettingsPrivacy from './components/SettingsPrivacy';
 import PlatformInfo from './components/PlatformInfo';
 
+function detectPlatformMode() {
+  if (typeof window === 'undefined') return 'web';
+  if (window.__EPI_PLATFORM__) return window.__EPI_PLATFORM__;
+  const p = window.location.pathname.toLowerCase();
+  if (p.includes('/iphone')) return 'iphone';
+  if (p.includes('/windows')) return 'windows';
+  return 'web';
+}
+
 export default function App() {
+  const platformMode = detectPlatformMode();
   const [lang, setLang] = useState(() => localStorage.getItem('epi_lang') || 'ar');
   const [theme, setTheme] = useState(() => localStorage.getItem('epi_theme') || 'light');
   const [user, setUser] = useState(null);
@@ -44,7 +57,13 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [platformInfo, setPlatformInfo] = useState(null);
 
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [dismissBanner, setDismissBanner] = useState(false);
+
   const t = TRANSLATIONS[lang];
+  const isStandalonePwa =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -56,6 +75,15 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('epi_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    function onBeforeInstall(e) {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
 
   useEffect(() => {
     async function verifySession() {
@@ -118,6 +146,20 @@ export default function App() {
     setActiveView('scanner');
   }
 
+  async function handleInstallPwa() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      setDeferredInstallPrompt(null);
+    } else {
+      alert(
+        lang === 'ar'
+          ? 'لتثبيت EPI على Windows 11: اضغط أيقونة «تثبيت التطبيق» في شريط عنوان المتصفح (Edge أو Chrome) أو القائمة (•••) ← التطبيقات ← تثبيت هذا الموقع كتطبيق.'
+          : 'To install EPI on Windows 11: click the Install App icon in Edge/Chrome address bar, or Menu (•••) -> Apps -> Install this site as an app.'
+      );
+    }
+  }
+
   function handleScanComplete(scanRecord) {
     setActiveScan(scanRecord);
     setActiveView('report');
@@ -161,21 +203,22 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#171a20', color: '#fff' }}>
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#12151a', color: '#fff' }}>
         <div style={{ textAlign: 'center' }}>
-          <div className="epi-monogram" style={{ margin: '0 auto 14px' }}>EPI</div>
-          <div style={{ fontSize: 14, color: '#aeb8ca' }}>Loading EPI Platform...</div>
+          <img src="./epi-logo.png" alt="EPI" className="epi-logo-img lg" style={{ margin: '0 auto 14px', display: 'block' }} />
+          <div style={{ fontSize: 14, color: '#aeb8ca' }}>EPI — Loading...</div>
         </div>
       </div>
     );
   }
 
-  // Enforce Access Gate before entering main interface
+  // Strictly enforce Access Gate before entering main interface
   if (!user) {
     return (
       <LoginGate
         t={t}
         lang={lang}
+        platformMode={platformMode}
         onToggleLang={handleToggleLang}
         onAuthenticated={(u) => setUser(u)}
       />
@@ -183,10 +226,10 @@ export default function App() {
   }
 
   const navItemsPrimary = [
-    { id: 'scanner', label: t.navScanner, icon: FileSearch },
-    { id: 'report', label: t.navReport, icon: FileBarChart2, badge: activeScan ? '1' : '' },
-    { id: 'history', label: t.navHistory, icon: History, badge: scans.length ? String(scans.length) : '' },
-    { id: 'stats', label: t.navStats, icon: BarChart3 },
+    { id: 'scanner', label: t.navScanner, shortAr: 'الفحص', shortEn: 'Scan', icon: FileSearch },
+    { id: 'report', label: t.navReport, shortAr: 'التقرير', shortEn: 'Report', icon: FileBarChart2, badge: activeScan ? '1' : '' },
+    { id: 'history', label: t.navHistory, shortAr: 'السجل', shortEn: 'History', icon: History, badge: scans.length ? String(scans.length) : '' },
+    { id: 'stats', label: t.navStats, shortAr: 'الإحصائيات', shortEn: 'Stats', icon: BarChart3 },
   ];
 
   const navItemsManage = [
@@ -205,7 +248,7 @@ export default function App() {
       {/* Executive Graphite Sidebar */}
       <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="epi-monogram sm">EPI</div>
+          <img src="./epi-logo.png" alt="EPI Crest" className="epi-logo-img sm" />
           <div className="sidebar-brand-text">
             <h1>EPI</h1>
             <span>{lang === 'ar' ? 'الاستلال الإلكتروني' : 'Plagiarism & Integrity'}</span>
@@ -304,6 +347,12 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            {!isStandalonePwa && (platformMode === 'windows' || deferredInstallPrompt) && (
+              <button type="button" className="btn btn-sm btn-primary" onClick={handleInstallPwa}>
+                <Download size={14} />
+                <span>{t.installWinBtn}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -316,10 +365,69 @@ export default function App() {
               <Languages size={15} />
               <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={handleLogout}
+              title={t.logout}
+            >
+              <LogOut size={14} />
+              <span>{t.logout}</span>
+            </button>
           </div>
         </header>
 
         <main className="content-container">
+          {/* Platform-Specific Install Helper Banner */}
+          {!isStandalonePwa && !dismissBanner && platformMode === 'iphone' && (
+            <div className="platform-banner no-print">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Smartphone size={18} style={{ color: '#22d3ee', flexShrink: 0 }} />
+                <span>{t.installIphoneHint}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', borderColor: 'rgba(255,255,255,0.18)' }}
+                onClick={() => setDismissBanner(true)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {!isStandalonePwa && !dismissBanner && platformMode === 'windows' && (
+            <div className="platform-banner no-print">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Monitor size={18} style={{ color: '#22d3ee', flexShrink: 0 }} />
+                <span>
+                  {lang === 'ar'
+                    ? 'نسخة Windows 11 الاحترافية: يمكنك تثبيت EPI كبرنامج مستقل بأيقونته على سطح المكتب وشريط المهام.'
+                    : 'Windows 11 Desktop Edition: Install EPI as a standalone app on your Desktop and Taskbar.'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ background: '#0e7490', color: '#fff', borderColor: '#0e7490' }}
+                  onClick={handleInstallPwa}
+                >
+                  <Download size={14} />
+                  <span>{t.installWinBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', borderColor: 'rgba(255,255,255,0.18)' }}
+                  onClick={() => setDismissBanner(true)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeView === 'scanner' && (
             <ScannerHub
               t={t}
@@ -387,6 +495,32 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Native iPhone / Mobile Frosted Bottom Tab Bar */}
+      <nav className="mobile-bottom-nav no-print" aria-label="Mobile Navigation">
+        {navItemsPrimary.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`mobile-tab-btn ${activeView === item.id ? 'active' : ''}`}
+              onClick={() => selectNav(item.id)}
+            >
+              <Icon size={19} />
+              <span>{lang === 'ar' ? item.shortAr : item.shortEn}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className={`mobile-tab-btn ${activeView === 'settings' ? 'active' : ''}`}
+          onClick={() => selectNav('settings')}
+        >
+          <SlidersHorizontal size={19} />
+          <span>{lang === 'ar' ? 'الإعدادات' : 'Settings'}</span>
+        </button>
+      </nav>
     </div>
   );
 }
