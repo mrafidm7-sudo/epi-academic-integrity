@@ -35,25 +35,27 @@
 
 ---
 
+## روابط التثبيت والتشغيل على مختلف المنصات | Cross-Platform Install & Deploy Links
+
+| المنصة | الرابط / طريقة التثبيت |
+|---|---|
+| **نشر سحابي مجاني بضغطة واحدة (Render)** | [نشر EPI مجاناً على Render](https://render.com/deploy?repo=https://github.com/mrafidm7-sudo/epi-academic-integrity) |
+| **نشر سحابي مجاني (Koyeb)** | [نشر EPI على Koyeb](https://app.koyeb.com/deploy?type=git&repository=github.com/mrafidm7-sudo/epi-academic-integrity&branch=main&builder=dockerfile&name=epi-academic-integrity) |
+| **تشغيل سحابي فوري بدون تثبيت (GitHub Codespaces)** | [فتح EPI في Codespaces](https://codespaces.new/mrafidm7-sudo/epi-academic-integrity) |
+| **تحميل مباشر للحاسوب (Windows / macOS / Linux)** | [تحميل الحزمة الكاملة ZIP](https://github.com/mrafidm7-sudo/epi-academic-integrity/archive/refs/heads/main.zip) ثم تشغيل `install_windows.bat` (لويندوز) أو `./install_macos_linux.sh` (لماك ولينكس) |
+| **الهواتف والأجهزة اللوحية (Android / iPhone / iPad)** | يدعم البرنامج تقنية **PWA**؛ بعد نشره عبر رابط Render أعلاه، افتح الرابط من المتصفح واختر **"إضافة إلى الشاشة الرئيسية / Install App"** لتثبيته كتطبيق بأيقونة EPI |
+
+---
+
 ## التشغيل السريع | Quick Start (100% Free)
 
-### 1. التشغيل المحلي أو عبر GitHub Codespaces
+### 1. التثبيت التلقائي على Windows / macOS / Linux
+- **Windows:** فك الضغط عن الملف ثم اضغط مرتين على `install_windows.bat`.
+- **macOS / Linux:**
 ```bash
-# تثبيت حزم بايثون
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# بناء واجهة React
-cd frontend
-npm install
-npm run build
-cd ..
-
-# تشغيل المنصة (الواجهة + الخادم الخلفي على منفذ واحد)
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
+chmod +x install_macos_linux.sh
+./install_macos_linux.sh
 ```
-ثم افتح المتصفح على `http://localhost:8000`.
 
 ### 2. التشغيل عبر Docker
 ```bash
@@ -61,12 +63,7 @@ docker build -t epi-platform .
 docker run -p 8000:8000 epi-platform
 ```
 
-### 3. النشر المجاني على Render.com
-يحتوي المستودع على ملف [`render.yaml`](render.yaml) و[`Dockerfile`](Dockerfile) جاهزين للنشر المباشر مجاناً:
-1. اربط هذا المستودع بحساب مجاني على **Render.com** أو **Hugging Face Spaces (Docker)**.
-2. سيتم بناء الواجهة والخادم تلقائياً وإعطاؤك رابطاً عاماً مجانياً للمنصة.
-
-### 4. تشغيل الاختبارات العلمية والآلية
+### 3. تشغيل الاختبارات العلمية والآلية
 ```bash
 pytest -v
 python -m backend.evaluation.benchmark
