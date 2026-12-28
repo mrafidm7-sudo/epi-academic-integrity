@@ -132,16 +132,15 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
           </div>
 
           <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a
+            <button
               id="btn-download-pdf"
-              href={epiApi.pdfUrl(scanRecord.id, lang)}
-              target="_blank"
-              rel="noreferrer"
+              type="button"
+              onClick={() => epiApi.exportPdf(scanRecord, lang)}
               className="btn btn-primary btn-sm"
             >
               <Download size={15} />
               <span>{t.downloadPdf}</span>
-            </a>
+            </button>
             <button type="button" className="btn btn-sm" onClick={() => window.print()}>
               <Printer size={15} />
               <span>{t.printReport}</span>

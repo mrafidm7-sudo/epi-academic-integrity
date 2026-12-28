@@ -2,7 +2,8 @@
   "name": "EPI — Electronic Plagiarism & Integrity",
   "short_name": "EPI",
   "description": "نظام الاستلال الإلكتروني والتحقق من الأصالة الأكاديمية — Developed by Dr. Mohammed Rafid",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#171a20",
   "theme_color": "#171a20",
@@ -10,7 +11,7 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

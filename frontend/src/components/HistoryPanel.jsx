@@ -129,15 +129,14 @@ export default function HistoryPanel({ t, lang, scans, onOpenScan, onRescan, onD
                       >
                         <RefreshCw size={13} />
                       </button>
-                      <a
-                        href={epiApi.pdfUrl(s.id, lang)}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => epiApi.exportPdf(s.id, lang)}
                         className="btn btn-sm"
                         title={t.downloadPdf}
                       >
                         <Download size={13} />
-                      </a>
+                      </button>
                       <button
                         type="button"
                         className="btn btn-sm btn-danger"
