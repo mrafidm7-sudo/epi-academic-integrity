@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: epi-academic-integrity
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: EPI_SECRET_KEY
+        generateValue: true
+      - key: OPENALEX_MAILTO
+        value: "contact@epi-integrity.org"

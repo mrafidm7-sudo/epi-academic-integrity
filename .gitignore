@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Runtime data & secrets
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
