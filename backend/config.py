@@ -22,7 +22,8 @@ EPI_SECRET_KEY = os.getenv(
     "EPI_SECRET_KEY",
     "epi-academic-integrity-dr-mohammed-rafid-session-key-v1",
 )
-EPI_TOKEN_TTL_SECONDS = int(os.getenv("EPI_TOKEN_TTL_SECONDS", str(60 * 60 * 24 * 7)))
+# Persistent session: stays logged in across browser/app closes until explicit user sign-out
+EPI_TOKEN_TTL_SECONDS = int(os.getenv("EPI_TOKEN_TTL_SECONDS", str(60 * 60 * 24 * 365)))
 
 DEFAULT_ADMIN_USERNAME = os.getenv("EPI_ADMIN_USERNAME", "Dr. MOHAMMED RAFID")
 DEFAULT_ADMIN_DISPLAY_NAME = os.getenv("EPI_ADMIN_DISPLAY_NAME", "Dr. Mohammed Rafid")

@@ -105,11 +105,17 @@ def generate_pdf_report(scan_record: dict[str, Any], ui_lang: str = "ar") -> byt
     story: list[Any] = []
 
     # 1. Executive Header Banner (Dark Charcoal Graphite)
-    mode_label = (
-        ("تقرير فحص الاستلال والتشابه الأكاديمي" if is_ar else "Academic Plagiarism & Similarity Report")
-        if scan_record["scan_mode"] == "plagiarism"
-        else ("تقرير فحص احتمالية استخدام الذكاء الاصطناعي" if is_ar else "AI Content Detection Analysis Report")
-    )
+    if scan_record["scan_mode"] == "combined":
+        mode_label = (
+            "تقرير فحص شامل: الاستلال الأكاديمي وكشف الذكاء الاصطناعي"
+            if is_ar
+            else "Unified Academic Integrity Report: Plagiarism & AI Detection"
+        )
+    elif scan_record["scan_mode"] == "plagiarism":
+        mode_label = "تقرير فحص الاستلال والتشابه الأكاديمي" if is_ar else "Academic Plagiarism & Similarity Report"
+    else:
+        mode_label = "تقرير فحص احتمالية استخدام الذكاء الاصطناعي" if is_ar else "AI Content Detection Analysis Report"
+
     header_data = [
         [Paragraph(_esc(_shape("EPI — Electronic Plagiarism & Integrity")), style_title)],
         [Paragraph(_esc(_shape(mode_label)), style_sub)],
@@ -204,8 +210,11 @@ def generate_pdf_report(scan_record: dict[str, Any], ui_lang: str = "ar") -> byt
         story.append(Paragraph(_esc(_shape(disclaimer)), style_small))
     story.append(Spacer(1, 4 * mm))
 
-    # 4. Mode-specific Detailed Sections
-    if scan_record["scan_mode"] == "plagiarism":
+    # 4. Mode-specific Detailed Sections (Combined includes BOTH!)
+    include_plag = scan_record["scan_mode"] in {"plagiarism", "combined"}
+    include_ai = scan_record["scan_mode"] in {"ai", "combined"}
+
+    if include_plag:
         # Similarity Classification Breakdown
         br = report.get("similarity_breakdown", {})
         story.append(Paragraph(_esc(_shape("توزيع تصنيف التشابه" if is_ar else "Similarity Classification Breakdown")), style_h2))
@@ -255,7 +264,7 @@ def generate_pdf_report(scan_record: dict[str, Any], ui_lang: str = "ar") -> byt
                 TableStyle(
                     [
                         ("FONTNAME", (0, 0), (-1, 0), bold_name),
-                        ("FONTNAME", (0, 1), (-1, -1), font_name),
+                        ("FONTNAME", (1, 1), (-1, -1), font_name),
                         ("FONTSIZE", (0, 0), (-1, -1), 8),
                         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F2937")),
                         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -292,9 +301,11 @@ def generate_pdf_report(scan_record: dict[str, Any], ui_lang: str = "ar") -> byt
             for a in audit:
                 note = a["note_ar"] if is_ar else a["note_en"]
                 story.append(Paragraph(f"<b>{_esc(a['provider'])}</b> ({_esc(a['access_level'])}): {_esc(_shape(note))}", style_small))
-    else:
+
+    if include_ai:
         # AI Detection Detailed Report
         ai_data = report.get("ai_analysis", {})
+        story.append(Spacer(1, 4 * mm))
         story.append(Paragraph(_esc(_shape("ملخص تحليل الذكاء الاصطناعي" if is_ar else "AI Content Analysis Summary")), style_h2))
         story.append(Paragraph(_esc(_shape(ai_data.get("summary_ar" if is_ar else "summary_en", ""))), style_body))
         story.append(Spacer(1, 3 * mm))

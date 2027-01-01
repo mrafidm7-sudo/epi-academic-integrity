@@ -157,3 +157,58 @@ def test_scientific_benchmarks_ar_and_en():
     assert b["english"]["plagiarism_engines"]["f1_score"] >= 80.0
     assert b["arabic"]["ai_detection_engine"]["precision"] >= 90.0
     assert b["english"]["ai_detection_engine"]["precision"] >= 90.0
+
+
+def test_google_account_login_and_combined_unified_scan():
+    # Reject invalid program code
+    bad = client.post(
+        "/api/auth/google-login",
+        json={"email": "dr.rafid@gmail.com", "access_code": "wrong-code"},
+    )
+    assert bad.status_code == 401
+
+    # Valid Google email + program code
+    ok = client.post(
+        "/api/auth/google-login",
+        json={"email": "dr.rafid@gmail.com", "access_code": _TEST_PASS, "display_name": "Dr. Mohammed Rafid"},
+    )
+    assert ok.status_code == 200, ok.text
+    payload = ok.json()
+    assert payload["user"]["email"] == "dr.rafid@gmail.com"
+    assert payload["user"]["auth_provider"] == "google"
+    headers = {"Authorization": f"Bearer {payload['access_token']}"}
+
+    # Verify /me returns email
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["user"]["email"] == "dr.rafid@gmail.com"
+
+    # Run Combined Plagiarism + AI Scan in one unified report
+    text = (
+        "في عالمنا المعاصر وفي ظل التطورات المتسارعة، يلعب الذكاء الاصطناعي دوراً محورياً في تطوير التعليم العالي. "
+        "علاوة على ذلك، من الجدير بالذكر أن هذه التقنيات تسهم بشكل كبير في تحسين كفاءة التحليل الأكاديمي. "
+        "تعتمد النزاهة الأكاديمية على التوثيق العلمي الدقيق للمصادر والمراجع والالتزام بالمنهجية البحثية الشفافة في الجامعات."
+    )
+    comb = client.post(
+        "/api/scans/combined",
+        headers=headers,
+        data={
+            "text": text,
+            "paper_title": "تقرير فحص شامل موحّد",
+            "researcher_name": "Dr. Mohammed Rafid",
+            "settings_json": '{"scan_scope": "internal_only", "exclude_references": true, "exclude_quotes": true, "min_match_words": 5}',
+        },
+    )
+    assert comb.status_code == 200, comb.text
+    data = comb.json()
+    assert data["scan_mode"] == "combined"
+    assert data["similarity_index"] is not None
+    assert data["ai_indicator"] is not None
+    assert data["unmatched_indicator"] is not None
+    assert "ai_analysis" in data["report"]
+    assert "similarity_breakdown" in data["report"]
+
+    # Export unified PDF report containing BOTH plagiarism & AI results
+    pdf_resp = client.get(f"/api/scans/{data['id']}/pdf?lang=ar", headers=headers)
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF")

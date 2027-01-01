@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   FileSearch,
   Cpu,
+  Layers,
   Upload,
   FileText,
   FileType2,
@@ -16,9 +17,17 @@ import {
 import { epiApi } from '../api';
 import { SAMPLE_TEXTS } from '../i18n';
 
+const ENGINE_STEPS_COMBINED = [
+  { ar: 'استخراج النص وتحليل البنية والمراجع', en: 'Extracting text, sections & references' },
+  { ar: 'البحث الحي في المصادر الأكاديمية المفتوحة', en: 'Querying OpenAlex, Crossref, DOAJ & DB' },
+  { ar: 'محركات الاستلال الحرفي والجزئي والدلالي وإعادة الصياغة', en: 'Running Exact, Partial, Semantic & Paraphrase Engines' },
+  { ar: 'تشغيل محرك كشف الذكاء الاصطناعي المستقل للفقرات', en: 'Running Independent Bilingual AI Detector' },
+  { ar: 'إزالة التداخل وتجميع التقرير الشامل الموحّد', en: 'Deduplicating & compiling unified report' },
+];
+
 const ENGINE_STEPS_PLAG = [
   { ar: 'استخراج النص وتحليل البنية والمراجع', en: 'Extracting text, sections & references' },
-  { ar: 'البحث في المصادر الأكاديمية المفتوحة', en: 'Querying OpenAlex, Crossref, DOAJ, arXiv & DB' },
+  { ar: 'البحث في المصادر الأكاديمية المفتوحة', en: 'Querying OpenAlex, Crossref, DOAJ & DB' },
   { ar: 'محركات المطابقة الحرفية والجزئية', en: 'Running Exact & Partial Match Engines' },
   { ar: 'محركا التشابه الدلالي وإعادة الصياغة', en: 'Running Semantic & Paraphrase Engines' },
   { ar: 'التحقق وإزالة التداخل وتجميع التقرير', en: 'Verifying overlaps & compiling report' },
@@ -31,13 +40,13 @@ const ENGINE_STEPS_AI = [
   { ar: 'معايرة المؤشر وتوليد التقرير التفاعلي', en: 'Calibrating probability & compiling report' },
 ];
 
-export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComplete }) {
-  const [scanMode, setScanMode] = useState('plagiarism'); // 'plagiarism' | 'ai'
+export default function ScannerHub({ t, lang, stats, user, defaultSettings, onScanComplete }) {
+  const [scanMode, setScanMode] = useState('combined'); // 'combined' | 'plagiarism' | 'ai'
   const [inputTab, setInputTab] = useState('file'); // 'file' | 'text'
   const [selectedFile, setSelectedFile] = useState(null);
   const [pastedText, setPastedText] = useState('');
   const [paperTitle, setPaperTitle] = useState('');
-  const [researcherName, setResearcherName] = useState('Dr. Mohammed Rafid');
+  const [researcherName, setResearcherName] = useState(user?.display_name || 'Dr. Mohammed Rafid');
   const [consentInternal, setConsentInternal] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -88,11 +97,11 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
   }
 
   function loadSample(sampleLang) {
-    const sample = SAMPLE_TEXTS[sampleLang][scanMode];
+    const sample = SAMPLE_TEXTS[sampleLang][scanMode] || SAMPLE_TEXTS[sampleLang].combined;
     setInputTab('text');
     setSelectedFile(null);
     setPaperTitle(sample.title);
-    setResearcherName(sample.researcher);
+    setResearcherName(user?.display_name || sample.researcher);
     setPastedText(sample.text);
     setError('');
   }
@@ -125,16 +134,21 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
       fd.append('text', pastedText);
     }
     fd.append('paper_title', paperTitle.trim());
-    fd.append('researcher_name', researcherName.trim() || 'Dr. Mohammed Rafid');
+    fd.append('researcher_name', researcherName.trim() || user?.display_name || 'Dr. Mohammed Rafid');
     fd.append('consent_internal_db', consentInternal ? 'true' : 'false');
     fd.append('settings_json', JSON.stringify(localSettings));
 
     setLoading(true);
     setActiveStep(0);
-    const steps = scanMode === 'plagiarism' ? ENGINE_STEPS_PLAG : ENGINE_STEPS_AI;
+    const steps =
+      scanMode === 'combined'
+        ? ENGINE_STEPS_COMBINED
+        : scanMode === 'plagiarism'
+        ? ENGINE_STEPS_PLAG
+        : ENGINE_STEPS_AI;
     const timer = setInterval(() => {
       setActiveStep((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
-    }, 950);
+    }, 900);
 
     try {
       const scanRecord = await epiApi.runScan(scanMode, fd);
@@ -149,7 +163,14 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
     }
   }
 
-  const pipelineSteps = scanMode === 'plagiarism' ? ENGINE_STEPS_PLAG : ENGINE_STEPS_AI;
+  const pipelineSteps =
+    scanMode === 'combined'
+      ? ENGINE_STEPS_COMBINED
+      : scanMode === 'plagiarism'
+      ? ENGINE_STEPS_PLAG
+      : ENGINE_STEPS_AI;
+
+  const hasPlagSettings = scanMode === 'plagiarism' || scanMode === 'combined';
 
   return (
     <div>
@@ -188,8 +209,33 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
         </div>
       </section>
 
-      {/* TWO SEPARATE, DEDICATED SCAN MODES */}
-      <div className="dual-mode-grid" role="tablist" aria-label="Scanning Modes">
+      {/* THREE SCANNING MODES: COMBINED (UNIFIED) + PLAGIARISM ONLY + AI ONLY */}
+      <div className="triple-mode-grid" role="tablist" aria-label="Scanning Modes">
+        <button
+          id="mode-combined-card"
+          type="button"
+          role="tab"
+          aria-selected={scanMode === 'combined'}
+          className={`mode-card ${scanMode === 'combined' ? 'active-combined' : ''}`}
+          onClick={() => setScanMode('combined')}
+        >
+          <div className="mode-card-header">
+            <div className="mode-icon combined">
+              <Layers size={22} />
+            </div>
+            <span className="mode-check-pill">
+              {scanMode === 'combined' ? t.selectedMode : t.recommendedBadge}
+            </span>
+          </div>
+          <h3>{t.modeCombinedTitle}</h3>
+          <p>{t.modeCombinedDesc}</p>
+          <div className="mode-tags">
+            <span className="mode-tag">{lang === 'ar' ? 'تقرير واحد شامل' : '1 Unified Report'}</span>
+            <span className="mode-tag">{lang === 'ar' ? 'الاستلال + AI معاً' : 'Plagiarism + AI'}</span>
+            <span className="mode-tag">PDF</span>
+          </div>
+        </button>
+
         <button
           id="mode-plagiarism-card"
           type="button"
@@ -210,8 +256,7 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
           <p>{t.modePlagDesc}</p>
           <div className="mode-tags">
             <span className="mode-tag">{lang === 'ar' ? 'استلال حرفي' : 'Exact'}</span>
-            <span className="mode-tag">{lang === 'ar' ? 'تشابه جزئي' : 'Partial'}</span>
-            <span className="mode-tag">{lang === 'ar' ? 'تشابه دلالي' : 'Semantic'}</span>
+            <span className="mode-tag">{lang === 'ar' ? 'جزئي ودلالي' : 'Partial & Semantic'}</span>
             <span className="mode-tag">{lang === 'ar' ? 'إعادة صياغة' : 'Paraphrase'}</span>
           </div>
         </button>
@@ -237,7 +282,7 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
           <div className="mode-tags">
             <span className="mode-tag">{lang === 'ar' ? 'تحليل الفقرات' : 'Paragraph Heatmap'}</span>
             <span className="mode-tag">{lang === 'ar' ? 'تباين الجمل' : 'Burstiness'}</span>
-            <span className="mode-tag">{lang === 'ar' ? 'معايرة عربية وإنجليزية' : 'AR/EN Calibrated'}</span>
+            <span className="mode-tag">{lang === 'ar' ? 'عربي وإنجليزي' : 'AR / EN'}</span>
           </div>
         </button>
       </div>
@@ -246,30 +291,28 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
       <form className="card" onSubmit={handleRunScan}>
         <div className="card-header">
           <h3 className="card-title">
-            {scanMode === 'plagiarism' ? (
+            {scanMode === 'combined' ? (
+              <Layers size={19} style={{ color: 'var(--unmatched-primary)' }} />
+            ) : scanMode === 'plagiarism' ? (
               <FileSearch size={19} style={{ color: 'var(--sim-primary)' }} />
             ) : (
               <Cpu size={19} style={{ color: 'var(--ai-primary)' }} />
             )}
             <span>
-              {scanMode === 'plagiarism' ? t.modePlagTitle : t.modeAiTitle}
+              {scanMode === 'combined'
+                ? t.modeCombinedTitle
+                : scanMode === 'plagiarism'
+                ? t.modePlagTitle
+                : t.modeAiTitle}
             </span>
           </h3>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => loadSample('ar')}
-            >
+            <button type="button" className="btn btn-sm" onClick={() => loadSample('ar')}>
               <Sparkles size={14} />
               <span>{t.loadSampleAr}</span>
             </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => loadSample('en')}
-            >
+            <button type="button" className="btn btn-sm" onClick={() => loadSample('en')}>
               <Sparkles size={14} />
               <span>{t.loadSampleEn}</span>
             </button>
@@ -433,11 +476,7 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
 
         {/* Expandable Scan Exclusions & Source Settings */}
         <div style={{ marginTop: 16 }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setShowOptions((v) => !v)}
-          >
+          <button type="button" className="btn btn-sm" onClick={() => setShowOptions((v) => !v)}>
             <SlidersHorizontal size={15} />
             <span>{t.scanOptionsToggle}</span>
           </button>
@@ -464,7 +503,7 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
                   <span>{t.excludeRefs}</span>
                 </label>
 
-                {scanMode === 'plagiarism' && (
+                {hasPlagSettings && (
                   <>
                     <label className="toggle-chip">
                       <input
@@ -494,7 +533,7 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
                 )}
               </div>
 
-              {scanMode === 'plagiarism' && (
+              {hasPlagSettings && (
                 <div className="form-grid">
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">{t.minWords}</label>
@@ -557,10 +596,18 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
             id="btn-start-scan"
             type="submit"
             disabled={loading}
-            className={`btn btn-lg ${scanMode === 'plagiarism' ? 'btn-plagiarism' : 'btn-ai'}`}
+            className={`btn btn-lg ${
+              scanMode === 'combined'
+                ? 'btn-combined'
+                : scanMode === 'plagiarism'
+                ? 'btn-plagiarism'
+                : 'btn-ai'
+            }`}
           >
             {loading ? (
               <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+            ) : scanMode === 'combined' ? (
+              <Layers size={18} />
             ) : scanMode === 'plagiarism' ? (
               <FileSearch size={18} />
             ) : (
@@ -569,6 +616,8 @@ export default function ScannerHub({ t, lang, stats, defaultSettings, onScanComp
             <span>
               {loading
                 ? t.scanningNow
+                : scanMode === 'combined'
+                ? t.startCombinedScan
                 : scanMode === 'plagiarism'
                 ? t.startPlagScan
                 : t.startAiScan}

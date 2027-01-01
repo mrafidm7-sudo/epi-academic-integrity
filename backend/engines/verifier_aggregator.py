@@ -328,6 +328,42 @@ class VerifierAggregatorEngine:
             ],
         }
 
+    async def run_combined_scan(
+        self,
+        doc: ParsedDocument,
+        paper_title: str,
+        researcher_name: str,
+        settings: dict[str, Any],
+        exclude_scan_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Runs BOTH Plagiarism (Engines 1-5) and AI Detection (Engine 6) into one unified report."""
+        plag_report = await self.run_plagiarism_scan(
+            doc=doc,
+            paper_title=paper_title,
+            researcher_name=researcher_name,
+            settings=settings,
+            exclude_scan_id=exclude_scan_id,
+        )
+        ai_report = self.run_ai_scan(
+            doc=doc,
+            paper_title=paper_title,
+            researcher_name=researcher_name,
+            settings=settings,
+        )
+        combined = dict(plag_report)
+        combined["scan_mode"] = "combined"
+        combined["indicators"] = {
+            **plag_report["indicators"],
+            "ai_detection_indicator": ai_report["indicators"]["ai_detection_indicator"],
+        }
+        combined["ai_analysis"] = ai_report["ai_analysis"]
+        combined["engines_executed"] = [
+            *plag_report["engines_executed"][:-1],
+            "AIDetectionEngine (محرك كشف الذكاء الاصطناعي المستقل)",
+            "VerifierAggregatorEngine (محرك التحقق وتجميع النتائج الموحّد)",
+        ]
+        return combined
+
     def _overlaps_existing(self, candidate: RawMatch, existing: list[RawMatch]) -> bool:
         c_len = max(1, candidate.end - candidate.start)
         for ex in existing:

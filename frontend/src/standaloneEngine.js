@@ -1097,9 +1097,10 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
   const isAr = lang === 'ar';
   const dir = isAr ? 'rtl' : 'ltr';
   const ind = report.indicators || {};
-  const isPlag = scanRecord.scan_mode === 'plagiarism';
+  const includePlag = scanRecord.scan_mode === 'plagiarism' || scanRecord.scan_mode === 'combined';
+  const includeAi = scanRecord.scan_mode === 'ai' || scanRecord.scan_mode === 'combined';
 
-  const sourcesHtml = isPlag
+  const sourcesHtml = includePlag
     ? (report.sources || [])
         .map(
           (s) => `
@@ -1113,7 +1114,7 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
         .join('')
     : '';
 
-  const aiHtml = !isPlag
+  const aiHtml = includeAi
     ? (report.ai_analysis?.segments || [])
         .map(
           (seg) => `
@@ -1126,6 +1127,19 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
         )
         .join('')
     : '';
+
+  const reportSubtitle =
+    scanRecord.scan_mode === 'combined'
+      ? isAr
+        ? 'تقرير فحص شامل موحّد: الاستلال الأكاديمي وكشف الذكاء الاصطناعي'
+        : 'Unified Integrity Report: Plagiarism & AI Content Detection'
+      : scanRecord.scan_mode === 'plagiarism'
+      ? isAr
+        ? 'تقرير فحص الاستلال والتشابه الأكاديمي'
+        : 'Academic Plagiarism & Similarity Report'
+      : isAr
+      ? 'تقرير فحص احتمالية استخدام الذكاء الاصطناعي'
+      : 'Independent AI Content Detection Report';
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
@@ -1150,7 +1164,8 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
   <button class="print-btn" onclick="window.print()">${isAr ? 'حفظ / طباعة التقرير بصيغة PDF' : 'Save / Print as PDF'}</button>
   <div class="banner">
     <h1 style="margin:0;font-size:20px">EPI — Electronic Plagiarism &amp; Integrity</h1>
-    <div style="font-size:13px;color:#cbd5e1;margin-top:4px">Developed by Dr. Mohammed Rafid | Academic Integrity Through Intelligent Technology</div>
+    <div style="font-size:13.5px;color:#e2e8f0;margin-top:4px">${reportSubtitle}</div>
+    <div style="font-size:12px;color:#94a3b8;margin-top:2px">Developed by Dr. Mohammed Rafid | Academic Integrity Through Intelligent Technology</div>
   </div>
   <table>
     <tr><th>${isAr ? 'عنوان البحث' : 'Paper Title'}</th><td>${scanRecord.paper_title}</td></tr>
@@ -1165,9 +1180,14 @@ export function openPrintableReport(scanRecord, lang = 'ar') {
   </div>
   <p style="font-size:12px;color:#4b5563">${isAr ? ind.unmatched_disclaimer_ar : ind.unmatched_disclaimer_en}</p>
   ${
-    isPlag
-      ? `<h3>${isAr ? 'المصادر المكتشفة والروابط' : 'Detected Sources'}</h3><table><thead><tr><th>#</th><th>${isAr ? 'المصدر' : 'Source'}</th><th>${isAr ? 'المزوّد' : 'Provider'}</th><th>%</th></tr></thead><tbody>${sourcesHtml || `<tr><td colspan="4">${isAr ? 'لا توجد مطابقات تتجاوز الحد الأدنى.' : 'No matches above threshold.'}</td></tr>`}</tbody></table>`
-      : `<h3>${isAr ? 'تحليل الفقرات' : 'Paragraph Analysis'}</h3>${aiHtml}`
+    includePlag
+      ? `<h3>${isAr ? 'أولاً: المصادر المكتشفة والروابط (الاستلال والتشابه)' : '1. Detected Plagiarism Sources & Links'}</h3><table><thead><tr><th>#</th><th>${isAr ? 'المصدر' : 'Source'}</th><th>${isAr ? 'المزوّد' : 'Provider'}</th><th>%</th></tr></thead><tbody>${sourcesHtml || `<tr><td colspan="4">${isAr ? 'لا توجد مطابقات تتجاوز الحد الأدنى.' : 'No matches above threshold.'}</td></tr>`}</tbody></table>`
+      : ''
+  }
+  ${
+    includeAi
+      ? `<h3 style="margin-top:22px">${isAr ? 'ثانياً: تحليل احتمالية الذكاء الاصطناعي للفقرات' : '2. Paragraph-Level AI Detection Analysis'}</h3><p style="font-size:12.5px;color:#0e7490">${isAr ? report.ai_analysis?.summary_ar || '' : report.ai_analysis?.summary_en || ''}</p>${aiHtml}`
+      : ''
   }
 </body>
 </html>`;
@@ -1204,17 +1224,61 @@ export const standaloneEngine = {
       throw new Error('اسم الدخول أو كلمة المرور غير صحيحة / Invalid username or password');
     }
     writeJson(LOCKOUT_KEY, { fails: 0, until: 0 });
-    const user = { username: DEFAULT_ADMIN_USERNAME, display_name: DEFAULT_ADMIN_DISPLAY, role: 'admin' };
+    const user = {
+      username: DEFAULT_ADMIN_USERNAME,
+      display_name: DEFAULT_ADMIN_DISPLAY,
+      email: 'dr.mohammed.rafid@epi-integrity.org',
+      auth_provider: 'credentials',
+      role: 'admin',
+    };
     const token = `epi-local-${randomId()}`;
-    writeJson(STORAGE_KEYS.SESSION, { token, user, expiresAt: Date.now() + SESSION_TTL_MS });
+    // Persistent session: stays logged in across app/browser closes until explicit sign out
+    writeJson(STORAGE_KEYS.SESSION, { token, user, persistent: true });
     recordLog(user.username, 'LOGIN_SUCCESS', 'auth', 'Authorized EPI access granted');
+    return { access_token: token, token_type: 'bearer', user };
+  },
+
+  async loginWithGoogle(email, accessCode, displayName = '') {
+    const lockState = checkLockout();
+    const cleanedEmail = String(email || '').trim().toLowerCase();
+    const validEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanedEmail);
+    const storedHash = localStorage.getItem(STORAGE_KEYS.AUTH_HASH) || DEFAULT_PASSWORD_HASH;
+    const okPass = validEmail && (await verifyPassword(accessCode, storedHash));
+    if (!okPass) {
+      const nextFails = (lockState.fails || 0) + 1;
+      const until = nextFails >= 5 ? Date.now() + 30_000 : 0;
+      writeJson(LOCKOUT_KEY, { fails: nextFails >= 5 ? 0 : nextFails, until });
+      recordLog(cleanedEmail || 'unknown', 'GOOGLE_LOGIN_FAILED', 'auth', 'Invalid Google email or program code');
+      throw new Error(
+        !validEmail
+          ? 'يرجى إدخال عنوان بريد Google إلكتروني صحيح / Please enter a valid Google email address'
+          : 'رمز البرنامج غير صحيح / Invalid EPI program access code'
+      );
+    }
+    writeJson(LOCKOUT_KEY, { fails: 0, until: 0 });
+    const resolvedName =
+      String(displayName || '').trim() ||
+      cleanedEmail
+        .split('@')[0]
+        .replace(/[._-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    const user = {
+      username: cleanedEmail,
+      display_name: resolvedName,
+      email: cleanedEmail,
+      auth_provider: 'google',
+      role: 'researcher',
+    };
+    const token = `epi-google-${randomId()}`;
+    // Persistent session: stays logged in even after closing the window until explicit sign out
+    writeJson(STORAGE_KEYS.SESSION, { token, user, persistent: true });
+    recordLog(cleanedEmail, 'GOOGLE_LOGIN_SUCCESS', 'auth', `Authorized Google+Code EPI access (${cleanedEmail})`);
     return { access_token: token, token_type: 'bearer', user };
   },
 
   async me() {
     const sess = readJson(STORAGE_KEYS.SESSION, null);
-    if (!sess?.user || (sess.expiresAt && Date.now() > sess.expiresAt)) {
-      localStorage.removeItem(STORAGE_KEYS.SESSION);
+    if (!sess?.user) {
       throw new Error('Unauthorized');
     }
     return { user: sess.user };
@@ -1239,7 +1303,7 @@ export const standaloneEngine = {
         arabic_name: 'الاستلال الإلكتروني',
         developer: 'Developed by Dr. Mohammed Rafid',
         slogan: 'Academic Integrity Through Intelligent Technology',
-        version: '1.0.0',
+        version: '2.1.0',
       },
       engines: [
         { id: 1, name_en: 'Exact Match Engine', name_ar: 'محرك الاستلال الحرفي', desc_ar: 'يكتشف التطابق الحرفي عبر تجزئة n-gram وتطبيع النصوص العربية والإنجليزية.', desc_en: 'Detects verbatim passages via normalized n-gram shingling.' },
@@ -1248,7 +1312,7 @@ export const standaloneEngine = {
         { id: 4, name_en: 'Paraphrase Detection Engine', name_ar: 'محرك إعادة الصياغة', desc_ar: 'يحلل النصوص المعاد صياغتها مع احتفاظها بالأفكار الأساسية.', desc_en: 'Detects paraphrased ideas using concept-stem alignment.' },
         { id: 5, name_en: 'Academic Search Engine', name_ar: 'محرك البحث الأكاديمي', desc_ar: 'يربط المنصة بالمصادر المفتوحة (OpenAlex، Crossref، DOAJ، Wikipedia، والقاعدة الداخلية).', desc_en: 'Queries open scholarly APIs and the opted-in internal repository.' },
         { id: 6, name_en: 'AI Content Detection Engine', name_ar: 'محرك كشف الذكاء الاصطناعي', desc_ar: 'يحلل الخصائص اللغوية والإحصائية لكل فقرة بمعايرة مستقلة للعربية والإنجليزية.', desc_en: 'Independent bilingual stylometric and statistical AI analyzer.' },
-        { id: 7, name_en: 'Verification & Aggregation Engine', name_ar: 'محرك التحقق وتجميع النتائج', desc_ar: 'يزيل التداخلات ويحسب المؤشرات الثلاثة وينتج التقرير الأكاديمي.', desc_en: 'Deduplicates overlaps and compiles verified academic reports.' },
+        { id: 7, name_en: 'Verification & Aggregation Engine', name_ar: 'محرك التحقق وتجميع النتائج', desc_ar: 'يزيل التداخلات ويحسب المؤشرات الثلاثة وينتج التقرير الأكاديمي الموحّد أو المنفصل.', desc_en: 'Deduplicates overlaps and compiles unified or dedicated reports.' },
       ],
       privacy_commitments: [
         { ar: 'حماية بيانات الدخول بتشفير PBKDF2-HMAC-SHA256 ومعالجة آمنة للملفات.', en: 'Credentials verified with PBKDF2-HMAC-SHA256 and private processing.' },
@@ -1264,7 +1328,9 @@ export const standaloneEngine = {
     const file = formData.get('file');
     const pasted = formData.get('text');
     let title = String(formData.get('paper_title') || '').trim();
-    const researcher = String(formData.get('researcher_name') || DEFAULT_ADMIN_DISPLAY).trim() || DEFAULT_ADMIN_DISPLAY;
+    const sess = readJson(STORAGE_KEYS.SESSION, null);
+    const defaultResearcher = sess?.user?.display_name || DEFAULT_ADMIN_DISPLAY;
+    const researcher = String(formData.get('researcher_name') || defaultResearcher).trim() || defaultResearcher;
     const consent = formData.get('consent_internal_db') === 'true';
     const settingsOverride = formData.get('settings_json');
     const settings = { ...readJson(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS) };
@@ -1308,9 +1374,17 @@ export const standaloneEngine = {
     const lang = settings.language && settings.language !== 'auto' ? settings.language : doc.language;
     const scanId = randomId();
     const now = new Date().toISOString();
+    const sess = readJson(STORAGE_KEYS.SESSION, null);
+    const activeActor = sess?.user?.email || sess?.user?.username || DEFAULT_ADMIN_USERNAME;
     let report;
 
-    if (mode === 'plagiarism') {
+    const runPlag = mode === 'plagiarism' || mode === 'combined';
+    const runAi = mode === 'ai' || mode === 'combined';
+
+    let plagPart = null;
+    let aiPart = null;
+
+    if (runPlag) {
       const excludedRanges = buildExcludedRanges(doc, settings.exclude_references !== false, settings.exclude_quotes !== false);
       const minWords = Math.max(4, Number(settings.min_match_words || 6));
       const searchText = settings.exclude_references !== false && doc.body_text ? doc.body_text : doc.raw_text;
@@ -1394,23 +1468,10 @@ export const standaloneEngine = {
         breakdown[k] = Number(((breakdown[k] / totalEligible) * 100).toFixed(1));
       }
 
-      report = {
-        scan_mode: 'plagiarism',
-        paper_title: paperTitle,
-        researcher_name: researcherName,
-        language: lang,
-        page_count: doc.page_count,
-        word_count: doc.word_count,
-        char_count: doc.char_count,
-        warnings: doc.warnings,
-        indicators: {
-          similarity_index: simIndex,
-          ai_detection_indicator: null,
-          unmatched_text_indicator: unmatched,
-          unmatched_disclaimer_ar: 'مؤشر النص غير المطابق يمثل نسبة النص التي لم يُكتشف لها تطابق ضمن المصادر المفتوحة المتاحة، ولا يُعد إثباتاً للأصالة المطلقة.',
-          unmatched_disclaimer_en: 'Unmatched Text Indicator reflects text with no detected match across accessible open sources; it is not proof of absolute originality.',
-        },
-        similarity_breakdown: breakdown,
+      plagPart = {
+        simIndex,
+        unmatched,
+        breakdown,
         sources: sourcesSummary,
         matches: verified.map((m, idx) => {
           const c = sourceMap.get(m.source_id);
@@ -1439,12 +1500,66 @@ export const standaloneEngine = {
           excluded_words_count: Math.max(0, docTokens.length - eligibleTokens.length),
           eligible_words_checked: totalEligible,
         },
-        source_access_audit: audit,
-        queries_used: queries,
+        audit,
+        queries,
+      };
+    }
+
+    if (runAi) {
+      const targetText = settings.exclude_references !== false && doc.body_text ? doc.body_text : doc.raw_text;
+      aiPart = runAiDetector(targetText, lang);
+    }
+
+    if (mode === 'combined') {
+      report = {
+        scan_mode: 'combined',
+        paper_title: paperTitle,
+        researcher_name: researcherName,
+        language: lang,
+        page_count: doc.page_count,
+        word_count: doc.word_count,
+        char_count: doc.char_count,
+        warnings: doc.warnings,
+        indicators: {
+          similarity_index: plagPart.simIndex,
+          ai_detection_indicator: aiPart.ai_indicator,
+          unmatched_text_indicator: plagPart.unmatched,
+          unmatched_disclaimer_ar: 'مؤشر النص غير المطابق يمثل نسبة النص التي لم يُكتشف لها تطابق ضمن المصادر المفتوحة المتاحة، ومؤشر الذكاء الاصطناعي تقدير إحصائي احتمالي مستقل.',
+          unmatched_disclaimer_en: 'Unmatched Text reflects no match across queried open sources; AI Detection is an independent probabilistic estimate.',
+        },
+        similarity_breakdown: plagPart.breakdown,
+        sources: plagPart.sources,
+        matches: plagPart.matches,
+        exclusions: plagPart.exclusions,
+        source_access_audit: plagPart.audit,
+        queries_used: plagPart.queries,
+        ai_analysis: aiPart,
+      };
+    } else if (mode === 'plagiarism') {
+      report = {
+        scan_mode: 'plagiarism',
+        paper_title: paperTitle,
+        researcher_name: researcherName,
+        language: lang,
+        page_count: doc.page_count,
+        word_count: doc.word_count,
+        char_count: doc.char_count,
+        warnings: doc.warnings,
+        indicators: {
+          similarity_index: plagPart.simIndex,
+          ai_detection_indicator: null,
+          unmatched_text_indicator: plagPart.unmatched,
+          unmatched_disclaimer_ar: 'مؤشر النص غير المطابق يمثل نسبة النص التي لم يُكتشف لها تطابق ضمن المصادر المفتوحة المتاحة، ولا يُعد إثباتاً للأصالة المطلقة.',
+          unmatched_disclaimer_en: 'Unmatched Text Indicator reflects text with no detected match across accessible open sources; it is not proof of absolute originality.',
+        },
+        similarity_breakdown: plagPart.breakdown,
+        sources: plagPart.sources,
+        matches: plagPart.matches,
+        exclusions: plagPart.exclusions,
+        source_access_audit: plagPart.audit,
+        queries_used: plagPart.queries,
       };
     } else {
-      const targetText = settings.exclude_references !== false && doc.body_text ? doc.body_text : doc.raw_text;
-      const ai = runAiDetector(targetText, lang);
       report = {
         scan_mode: 'ai',
         paper_title: paperTitle,
@@ -1456,12 +1571,12 @@ export const standaloneEngine = {
         warnings: doc.warnings,
         indicators: {
           similarity_index: null,
-          ai_detection_indicator: ai.ai_indicator,
-          unmatched_text_indicator: ai.human_indicator,
-          unmatched_disclaimer_ar: ai.disclaimer_ar,
-          unmatched_disclaimer_en: ai.disclaimer_en,
+          ai_detection_indicator: aiPart.ai_indicator,
+          unmatched_text_indicator: aiPart.human_indicator,
+          unmatched_disclaimer_ar: aiPart.disclaimer_ar,
+          unmatched_disclaimer_en: aiPart.disclaimer_en,
         },
-        ai_analysis: ai,
+        ai_analysis: aiPart,
         exclusions: { exclude_references: settings.exclude_references !== false, exclude_quotes: false, min_match_words: null },
       };
     }
@@ -1500,13 +1615,13 @@ export const standaloneEngine = {
         language: lang,
         word_count: doc.word_count,
         content_text: doc.raw_text,
-        consent_granted_by: DEFAULT_ADMIN_USERNAME,
+        consent_granted_by: activeActor,
         consent_granted_at: now,
       });
       writeJson(STORAGE_KEYS.REPO, repo.slice(0, 100));
     }
 
-    recordLog(DEFAULT_ADMIN_USERNAME, `SCAN_${mode.toUpperCase()}`, 'scan', `Scanned '${paperTitle}' (${doc.word_count} words)`, scanId);
+    recordLog(activeActor, `SCAN_${mode.toUpperCase()}`, 'scan', `Scanned '${paperTitle}' (${doc.word_count} words)`, scanId);
     return record;
   },
 
@@ -1550,12 +1665,13 @@ export const standaloneEngine = {
   async stats() {
     const scans = readJson(STORAGE_KEYS.SCANS, []);
     const repo = readJson(STORAGE_KEYS.REPO, []);
-    const plag = scans.filter((s) => s.scan_mode === 'plagiarism' && s.similarity_index !== null);
-    const ai = scans.filter((s) => s.scan_mode === 'ai' && s.ai_indicator !== null);
+    const plag = scans.filter((s) => (s.scan_mode === 'plagiarism' || s.scan_mode === 'combined') && s.similarity_index !== null);
+    const ai = scans.filter((s) => (s.scan_mode === 'ai' || s.scan_mode === 'combined') && s.ai_indicator !== null);
     return {
       total_scans: scans.length,
       plagiarism_scans: plag.length,
       ai_scans: ai.length,
+      combined_scans: scans.filter((s) => s.scan_mode === 'combined').length,
       average_similarity: plag.length ? Number((plag.reduce((a, s) => a + s.similarity_index, 0) / plag.length).toFixed(1)) : 0,
       average_ai_indicator: ai.length ? Number((ai.reduce((a, s) => a + s.ai_indicator, 0) / ai.length).toFixed(1)) : 0,
       total_words_analyzed: scans.reduce((a, s) => a + (s.word_count || 0), 0),

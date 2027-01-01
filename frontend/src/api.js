@@ -65,6 +65,16 @@ export const epiApi = {
     return standaloneEngine.login(username, password);
   },
 
+  async loginWithGoogle(email, access_code, display_name = '') {
+    if (await isFastApiAvailable()) {
+      return apiRequest('/api/auth/google-login', {
+        method: 'POST',
+        body: JSON.stringify({ email, access_code, display_name }),
+      });
+    }
+    return standaloneEngine.loginWithGoogle(email, access_code, display_name);
+  },
+
   async me() {
     if (await isFastApiAvailable()) return apiRequest('/api/auth/me');
     return standaloneEngine.me();
@@ -87,7 +97,8 @@ export const epiApi = {
 
   async runScan(mode, formData) {
     if (await isFastApiAvailable()) {
-      return apiRequest(mode === 'ai' ? '/api/scans/ai' : '/api/scans/plagiarism', { method: 'POST', body: formData });
+      const ep = mode === 'combined' ? '/api/scans/combined' : mode === 'ai' ? '/api/scans/ai' : '/api/scans/plagiarism';
+      return apiRequest(ep, { method: 'POST', body: formData });
     }
     return standaloneEngine.runScan(mode, formData);
   },

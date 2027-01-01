@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS scans (
     id UUID PRIMARY KEY,
     owner_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
-    scan_mode TEXT NOT NULL CHECK (scan_mode IN ('plagiarism', 'ai')),
+    scan_mode TEXT NOT NULL CHECK (scan_mode IN ('plagiarism', 'ai', 'combined')),
     paper_title TEXT NOT NULL,
     researcher_name TEXT NOT NULL,
     filename TEXT NOT NULL,

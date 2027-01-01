@@ -304,10 +304,36 @@ export default function App() {
             <strong>{t.developer}</strong>
             <span>{t.slogan}</span>
           </div>
+          <div
+            style={{
+              padding: '8px 10px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              marginBottom: 10,
+            }}
+          >
+            <div style={{ fontSize: 10.5, color: '#94a3b8', marginBottom: 2 }}>
+              {lang === 'ar' ? 'الحساب المسجّل حالياً:' : 'Signed in account:'}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: '#ffffff',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={user.email || user.username}
+            >
+              {user.email || user.username}
+            </div>
+          </div>
           <div className="sidebar-user-row">
-            <div className="user-pill" title={user.username}>
+            <div className="user-pill" title={user.display_name || user.username}>
               <UserCheck size={15} />
-              <span>{user.username}</span>
+              <span>{user.display_name || user.username}</span>
             </div>
             <button
               type="button"
@@ -347,6 +373,19 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            {/* Active Signed-In Email Pill (Always Visible in Main Interface) */}
+            <div
+              id="epi-active-email-badge"
+              className="email-status-pill"
+              title={user.email || user.username}
+            >
+              <span className="email-status-dot" />
+              <span className="email-status-label">
+                {lang === 'ar' ? 'الحساب:' : 'Account:'}
+              </span>
+              <span className="email-status-value mono">{user.email || user.username}</span>
+            </div>
+
             {!isStandalonePwa && (platformMode === 'windows' || deferredInstallPrompt) && (
               <button type="button" className="btn btn-sm btn-primary" onClick={handleInstallPwa}>
                 <Download size={14} />
@@ -433,6 +472,7 @@ export default function App() {
               t={t}
               lang={lang}
               stats={stats}
+              user={user}
               defaultSettings={settings}
               onScanComplete={handleScanComplete}
             />

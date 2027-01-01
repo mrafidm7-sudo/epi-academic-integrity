@@ -1527,3 +1527,139 @@ button, input, textarea, select {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ==========================================================================
+   EPI v2.1: Triple Mode Grid, Combined Unified Theme, Google Tabs & Email Pill
+   ========================================================================== */
+
+.triple-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.mode-icon.combined {
+  background: var(--unmatched-bg);
+  color: var(--unmatched-primary);
+  border: 1px solid var(--unmatched-border);
+}
+
+.mode-card.active-combined {
+  border-color: var(--unmatched-primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14), var(--shadow-md);
+}
+
+.mode-card.active-combined .mode-check-pill {
+  background: var(--unmatched-bg);
+  color: var(--unmatched-primary);
+  border-color: var(--unmatched-border);
+}
+
+.btn-combined {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0f766e;
+}
+
+.btn-combined:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+}
+
+.badge-combined {
+  background: var(--unmatched-bg);
+  color: var(--unmatched-primary);
+  border: 1px solid var(--unmatched-border);
+}
+
+.login-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  margin-bottom: 16px;
+}
+
+.login-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+
+.login-tab-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+  box-shadow: var(--shadow-xs);
+}
+
+.email-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 12px;
+  max-width: 280px;
+}
+
+.email-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.email-status-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.email-status-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1120px) {
+  .triple-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .email-status-pill {
+    max-width: 175px;
+    padding: 5px 9px;
+  }
+  .email-status-label {
+    display: none;
+  }
+}

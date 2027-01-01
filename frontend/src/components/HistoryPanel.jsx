@@ -3,6 +3,7 @@ import {
   Search,
   FileSearch,
   Cpu,
+  Layers,
   Download,
   Trash2,
   Eye,
@@ -28,7 +29,7 @@ export default function HistoryPanel({ t, lang, scans, onOpenScan, onRescan, onD
           <div style={{ position: 'relative' }}>
             <input
               className="input"
-              style={{ paddingInlineStart: 34, width: 250 }}
+              style={{ paddingInlineStart: 34, width: 240 }}
               value={query}
               onChange={(e) => applyFilter(modeFilter, e.target.value)}
               placeholder={t.searchPlaceholder}
@@ -50,6 +51,13 @@ export default function HistoryPanel({ t, lang, scans, onOpenScan, onRescan, onD
             onClick={() => applyFilter('', query)}
           >
             {t.allModes}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${modeFilter === 'combined' ? 'btn-combined' : ''}`}
+            onClick={() => applyFilter('combined', query)}
+          >
+            {t.combinedOnly}
           </button>
           <button
             type="button"
@@ -96,9 +104,29 @@ export default function HistoryPanel({ t, lang, scans, onOpenScan, onRescan, onD
                     </div>
                   </td>
                   <td>
-                    <span className={`badge ${s.scan_mode === 'plagiarism' ? 'badge-sim' : 'badge-ai'}`}>
-                      {s.scan_mode === 'plagiarism' ? <FileSearch size={12} /> : <Cpu size={12} />}
-                      <span>{s.scan_mode === 'plagiarism' ? t.plagOnly : t.aiOnly}</span>
+                    <span
+                      className={`badge ${
+                        s.scan_mode === 'combined'
+                          ? 'badge-combined'
+                          : s.scan_mode === 'plagiarism'
+                          ? 'badge-sim'
+                          : 'badge-ai'
+                      }`}
+                    >
+                      {s.scan_mode === 'combined' ? (
+                        <Layers size={12} />
+                      ) : s.scan_mode === 'plagiarism' ? (
+                        <FileSearch size={12} />
+                      ) : (
+                        <Cpu size={12} />
+                      )}
+                      <span>
+                        {s.scan_mode === 'combined'
+                          ? t.combinedOnly
+                          : s.scan_mode === 'plagiarism'
+                          ? t.plagOnly
+                          : t.aiOnly}
+                      </span>
                     </span>
                   </td>
                   <td className="mono" style={{ fontWeight: 700, color: 'var(--sim-primary)' }}>

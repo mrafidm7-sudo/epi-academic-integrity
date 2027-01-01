@@ -66,6 +66,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
   const [selectedMatchId, setSelectedMatchId] = useState(null);
   const [filterSourceId, setFilterSourceId] = useState(null);
   const [selectedAiSeg, setSelectedAiSeg] = useState(0);
+  const [combinedSection, setCombinedSection] = useState('all'); // 'all' | 'plagiarism' | 'ai'
 
   if (!scanRecord || !scanRecord.report) {
     return (
@@ -84,20 +85,24 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
   }
 
   const report = scanRecord.report;
-  const isPlag = scanRecord.scan_mode === 'plagiarism';
+  const isCombined = scanRecord.scan_mode === 'combined';
+  const hasPlag = scanRecord.scan_mode === 'plagiarism' || isCombined;
+  const hasAi = scanRecord.scan_mode === 'ai' || isCombined;
   const indicators = report.indicators || {};
   const matches = report.matches || [];
   const sources = report.sources || [];
   const rawText = scanRecord.raw_text || '';
+
+  const showPlagBlock = hasPlag && (!isCombined || combinedSection === 'all' || combinedSection === 'plagiarism');
+  const showAiBlock = hasAi && (!isCombined || combinedSection === 'all' || combinedSection === 'ai');
 
   const activeMatch = useMemo(() => {
     if (!matches.length) return null;
     return matches.find((m) => m.id === selectedMatchId) || matches[0];
   }, [matches, selectedMatchId]);
 
-  // Build highlighted document text segments for Plagiarism mode
   const renderedDocNodes = useMemo(() => {
-    if (!isPlag || !rawText) return null;
+    if (!hasPlag || !rawText) return null;
     const activeList = filterSourceId
       ? matches.filter((m) => m.source_id === filterSourceId)
       : matches;
@@ -136,7 +141,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
       nodes.push(<span key={`t-end`}>{rawText.slice(cursor)}</span>);
     }
     return nodes;
-  }, [isPlag, rawText, matches, filterSourceId, activeMatch]);
+  }, [hasPlag, rawText, matches, filterSourceId, activeMatch]);
 
   const aiAnalysis = report.ai_analysis || {};
   const aiSegments = aiAnalysis.segments || [];
@@ -148,9 +153,25 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
         <div className="card-header" style={{ marginBottom: 14 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <span className={`badge ${isPlag ? 'badge-sim' : 'badge-ai'}`}>
-                {isPlag ? <FileSearch size={13} /> : <Cpu size={13} />}
-                <span>{isPlag ? t.modePlagTitle : t.modeAiTitle}</span>
+              <span
+                className={`badge ${
+                  isCombined ? 'badge-combined' : hasPlag ? 'badge-sim' : 'badge-ai'
+                }`}
+              >
+                {isCombined ? (
+                  <Layers size={13} />
+                ) : hasPlag ? (
+                  <FileSearch size={13} />
+                ) : (
+                  <Cpu size={13} />
+                )}
+                <span>
+                  {isCombined
+                    ? t.modeCombinedTitle
+                    : hasPlag
+                    ? t.modePlagTitle
+                    : t.modeAiTitle}
+                </span>
               </span>
               <span className="badge badge-neutral mono">ID: {scanRecord.id.slice(0, 8)}</span>
               <span className="badge badge-neutral">{scanRecord.language.toUpperCase()}</span>
@@ -187,19 +208,20 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               <RefreshCw size={15} />
               <span>{t.rescanBtn}</span>
             </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${isPlag ? 'btn-ai' : 'btn-plagiarism'}`}
-              disabled={rescanning}
-              onClick={() => onRescan(scanRecord.id, isPlag ? 'ai' : 'plagiarism')}
-            >
-              {isPlag ? <Cpu size={15} /> : <FileSearch size={15} />}
-              <span>{isPlag ? t.runOtherModeAi : t.runOtherModePlag}</span>
-            </button>
+            {!isCombined && (
+              <button
+                type="button"
+                className="btn btn-sm btn-combined"
+                disabled={rescanning}
+                onClick={() => onRescan(scanRecord.id, 'combined')}
+              >
+                <Layers size={15} />
+                <span>{lang === 'ar' ? 'تقرير شامل (الاستلال + AI)' : 'Run Combined Report'}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Warnings (e.g. OCR notices) */}
         {(report.warnings || []).length > 0 && (
           <div className="alert alert-neutral" style={{ marginBottom: 14 }}>
             <Info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -207,7 +229,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
           </div>
         )}
 
-        {/* THREE INDEPENDENT INDICATORS WITH RADIAL GAUGES (Section 6) */}
+        {/* THREE INDEPENDENT INDICATORS WITH RADIAL GAUGES */}
         <div className="kpi-grid-3" style={{ marginBottom: 0 }}>
           <div className="kpi-card sim">
             <div className="kpi-label">
@@ -223,13 +245,13 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               <RadialGauge value={indicators.similarity_index} color="var(--sim-primary)" />
             </div>
             <p className="kpi-note">
-              {isPlag
+              {hasPlag
                 ? lang === 'ar'
                   ? 'نسبة النص المطابق بعد إزالة التداخل وتطبيق الاستثناءات.'
                   : 'Deduplicated matched share after applying exclusion rules.'
                 : lang === 'ar'
-                ? 'مفصول عن فحص الذكاء الاصطناعي — يمكنك تشغيله بزر واحد أعلاه.'
-                : 'Independent from AI scan — trigger plagiarism scan above.'}
+                ? 'اختر «تقرير شامل» أعلاه لدمج فحص الاستلال.'
+                : 'Click "Run Combined Report" above to include similarity.'}
             </p>
           </div>
 
@@ -247,21 +269,21 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               <RadialGauge value={indicators.ai_detection_indicator} color="var(--ai-primary)" />
             </div>
             <p className="kpi-note">
-              {!isPlag
+              {hasAi
                 ? lang === 'ar'
                   ? `احتمالية تقديرية (مستوى الثقة: ${aiAnalysis.confidence || 'medium'}). ليست دليلاً قطعياً.`
                   : `Probabilistic estimate (confidence: ${aiAnalysis.confidence || 'medium'}). Not definitive proof.`
                 : lang === 'ar'
-                ? 'مؤشر مستقل تماماً — اضغط "تشغيل فحص الذكاء الاصطناعي" لتحليله.'
-                : 'Strictly separate indicator — click "Run AI Detection" above.'}
+                ? 'اختر «تقرير شامل» أعلاه لدمج فحص الذكاء الاصطناعي.'
+                : 'Click "Run Combined Report" above to include AI analysis.'}
             </p>
           </div>
 
           <div className="kpi-card unmatched">
             <div className="kpi-label">
-              <span>{isPlag ? t.unmatchedIndex : t.humanIndex}</span>
+              <span>{hasPlag ? t.unmatchedIndex : t.humanIndex}</span>
               <span className="mono" style={{ fontSize: 11 }}>
-                {isPlag ? 'Unmatched Text' : 'Human Likelihood'}
+                {hasPlag ? 'Unmatched Text' : 'Human Likelihood'}
               </span>
             </div>
             <div className="kpi-card-gauge">
@@ -281,14 +303,43 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
         </div>
       </div>
 
-      {/* ================== MODE 1: PLAGIARISM REPORT ================== */}
-      {isPlag ? (
+      {/* Unified Report Quick Filter Tabs when Combined */}
+      {isCombined && (
+        <div className="report-subtabs no-print">
+          <button
+            type="button"
+            className={`btn btn-sm ${combinedSection === 'all' ? 'btn-combined' : ''}`}
+            onClick={() => setCombinedSection('all')}
+          >
+            <Layers size={14} />
+            <span>{lang === 'ar' ? 'التقرير الموحّد كاملاً (الاستلال + AI)' : 'Full Unified Report (Both)'}</span>
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${combinedSection === 'plagiarism' ? 'btn-plagiarism' : ''}`}
+            onClick={() => setCombinedSection('plagiarism')}
+          >
+            <FileSearch size={14} />
+            <span>{lang === 'ar' ? 'قسم الاستلال والمصادر' : 'Plagiarism & Sources Section'}</span>
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${combinedSection === 'ai' ? 'btn-ai' : ''}`}
+            onClick={() => setCombinedSection('ai')}
+          >
+            <Cpu size={14} />
+            <span>{lang === 'ar' ? 'قسم الذكاء الاصطناعي' : 'AI Detection Section'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* ================== PLAGIARISM SECTION ================== */}
+      {showPlagBlock && (
         <>
-          {/* Similarity Classification Breakdown */}
           <div className="card" style={{ marginBottom: 18 }}>
             <div className="card-header">
               <h3 className="card-title">
-                <Layers size={17} />
+                <FileSearch size={17} style={{ color: 'var(--sim-primary)' }} />
                 <span>
                   {lang === 'ar'
                     ? 'تصنيف التشابه (حرفي · جزئي · دلالي · إعادة صياغة)'
@@ -300,7 +351,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               </span>
             </div>
             <div className="grid-4">
-              {(['exact', 'partial', 'semantic', 'paraphrase']).map((typeKey) => {
+              {['exact', 'partial', 'semantic', 'paraphrase'].map((typeKey) => {
                 const info = MATCH_TYPE_LABELS[typeKey];
                 const pct = report.similarity_breakdown?.[typeKey] ?? 0;
                 return (
@@ -325,7 +376,6 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
             </div>
           </div>
 
-          {/* Turnitin-Style Split Workspace: Highlighted Paper + Sources Panel */}
           <div className="report-split" style={{ marginBottom: 18 }}>
             <div>
               <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -344,11 +394,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                     {lang === 'ar' ? 'النص الكامل مع تمييز مواضع التشابه' : 'Manuscript View with Highlighted Matches'}
                   </strong>
                   {filterSourceId && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => setFilterSourceId(null)}
-                    >
+                    <button type="button" className="btn btn-sm" onClick={() => setFilterSourceId(null)}>
                       <Filter size={13} />
                       <span>{lang === 'ar' ? 'عرض جميع المصادر' : 'Show All Sources'}</span>
                     </button>
@@ -359,7 +405,6 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                 </div>
               </div>
 
-              {/* Side-by-Side Comparison Inspector */}
               {activeMatch && (
                 <div className="comparison-drawer">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -376,12 +421,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                       <span className="badge badge-neutral mono">{activeMatch.similarity_score}%</span>
                     </div>
                     {activeMatch.source_url && activeMatch.source_url.startsWith('http') && (
-                      <a
-                        href={activeMatch.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-sm"
-                      >
+                      <a href={activeMatch.source_url} target="_blank" rel="noreferrer" className="btn btn-sm">
                         <ExternalLink size={13} />
                         <span>{t.openSourceUrl}</span>
                       </a>
@@ -406,7 +446,6 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               )}
             </div>
 
-            {/* Ranked Sources Sidebar */}
             <aside className="card">
               <div className="card-header">
                 <h3 className="card-title">{t.detectedSources}</h3>
@@ -434,9 +473,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                             {src.rank}
                           </span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.4 }}>
-                              {src.title}
-                            </div>
+                            <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.4 }}>{src.title}</div>
                             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
                               {src.provider} {src.year ? `· ${src.year}` : ''} · {src.access_level}
                             </div>
@@ -448,7 +485,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                       </div>
 
                       {src.url && src.url.startsWith('http') && (
-                        <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ marginTop: 8 }}>
                           <a
                             href={src.url}
                             target="_blank"
@@ -478,8 +515,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
             </aside>
           </div>
 
-          {/* Transparency: Exclusions & Source Coverage Disclosure (Section 7 Item 17 + Section 8) */}
-          <div className="grid-2">
+          <div className="grid-2" style={{ marginBottom: showAiBlock ? 22 : 0 }}>
             <div className="card">
               <div className="card-header">
                 <h3 className="card-title">{t.exclusionsTitle}</h3>
@@ -557,8 +593,10 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
             </div>
           </div>
         </>
-      ) : (
-        /* ================== MODE 2: INDEPENDENT AI DETECTION REPORT ================== */
+      )}
+
+      {/* ================== INDEPENDENT AI DETECTION SECTION ================== */}
+      {showAiBlock && (
         <>
           <div className="alert alert-info" style={{ marginBottom: 18 }}>
             <ShieldAlert size={19} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -569,7 +607,6 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
           </div>
 
           <div className="report-split">
-            {/* Paragraph Heatmap */}
             <div className="card">
               <div className="card-header">
                 <h3 className="card-title">
@@ -592,9 +629,7 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
                   key={seg.index}
                   className={`ai-segment-card ${seg.label}`}
                   onClick={() => setSelectedAiSeg(i)}
-                  style={{
-                    outline: selectedAiSeg === i ? '2px solid var(--ai-primary)' : 'none',
-                  }}
+                  style={{ outline: selectedAiSeg === i ? '2px solid var(--ai-primary)' : 'none' }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <span className="badge badge-neutral mono">
@@ -622,7 +657,6 @@ export default function ReportView({ t, lang, scanRecord, onRescan, rescanning }
               ))}
             </div>
 
-            {/* Linguistic & Statistical Signal Breakdown */}
             <aside className="card">
               <div className="card-header">
                 <h3 className="card-title">

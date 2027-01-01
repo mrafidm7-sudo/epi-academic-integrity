@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.auth import (
+    authenticate_google_account,
     authenticate_user,
     create_access_token,
     get_current_user,
@@ -62,6 +63,12 @@ def on_startup() -> None:
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=120)
     password: str = Field(..., min_length=4, max_length=128)
+
+
+class GoogleLoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=160)
+    access_code: str = Field(..., min_length=4, max_length=128)
+    display_name: str = Field(default="", max_length=120)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -118,10 +125,37 @@ def login(body: LoginRequest, request: Request) -> dict[str, Any]:
         record_audit_log(body.username, "LOGIN_FAILED", "auth", details="Invalid credentials", ip_address=ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="اسم الدخول أو رمز المرور غير صحيح / Invalid username or password",
+            detail="اسم الدخول أو كلمة المرور غير صحيحة / Invalid username or password",
         )
-    token = create_access_token(user["username"], user["display_name"], user["role"])
+    token = create_access_token(
+        user["username"],
+        user["display_name"],
+        user["role"],
+        email=user.get("email", ""),
+        auth_provider=user.get("auth_provider", "credentials"),
+    )
     record_audit_log(user["username"], "LOGIN_SUCCESS", "auth", details="Authorized EPI access", ip_address=ip)
+    return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+@app.post("/api/auth/google-login")
+def google_login(body: GoogleLoginRequest, request: Request) -> dict[str, Any]:
+    user = authenticate_google_account(body.email, body.access_code, body.display_name)
+    ip = request.client.host if request.client else "unknown"
+    if not user:
+        record_audit_log(body.email, "GOOGLE_LOGIN_FAILED", "auth", details="Invalid Google email or program code", ip_address=ip)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="البريد الإلكتروني غير صالح أو رمز البرنامج غير صحيح / Invalid Google email or program access code",
+        )
+    token = create_access_token(
+        user["username"],
+        user["display_name"],
+        user["role"],
+        email=user["email"],
+        auth_provider="google",
+    )
+    record_audit_log(user["email"], "GOOGLE_LOGIN_SUCCESS", "auth", details="Authorized Google+Code EPI access", ip_address=ip)
     return {"access_token": token, "token_type": "bearer", "user": user}
 
 
@@ -388,6 +422,51 @@ async def scan_ai_content(
     )
 
 
+# ---------- Mode 3: Combined Plagiarism + AI Detection Unified Scan ----------
+
+
+@app.post("/api/scans/combined")
+async def scan_combined(
+    request: Request,
+    file: UploadFile | None = File(default=None),
+    text: str | None = Form(default=None),
+    paper_title: str = Form(default=""),
+    researcher_name: str = Form(default="Dr. Mohammed Rafid"),
+    consent_internal_db: bool = Form(default=False),
+    settings_json: str | None = Form(default=None),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    doc, filename, resolved_title = await _ingest_submission(file, text, paper_title)
+    settings = _get_user_settings(user["username"])
+    if settings_json:
+        try:
+            override = json.loads(settings_json)
+            if isinstance(override, dict):
+                settings.update(override)
+        except Exception:
+            pass
+
+    report = await aggregator.run_combined_scan(
+        doc=doc,
+        paper_title=resolved_title,
+        researcher_name=researcher_name.strip() or user["display_name"],
+        settings=settings,
+    )
+    ip = request.client.host if request.client else "unknown"
+    return _save_scan_and_optional_repo(
+        user=user,
+        scan_mode="combined",
+        paper_title=resolved_title,
+        researcher_name=researcher_name.strip() or user["display_name"],
+        filename=filename,
+        doc=doc,
+        settings=settings,
+        report=report,
+        consent_internal_db=consent_internal_db,
+        ip=ip,
+    )
+
+
 # ---------- Scans History, Detail, Rescan, PDF Export & Delete ----------
 
 
@@ -405,7 +484,7 @@ def list_scans(
         WHERE owner_username = ?
     """
     params: list[Any] = [user["username"]]
-    if mode in {"plagiarism", "ai"}:
+    if mode in {"plagiarism", "ai", "combined"}:
         query += " AND scan_mode = ?"
         params.append(mode)
     if q and q.strip():
@@ -450,11 +529,19 @@ async def rescan_document(
     if not row:
         raise HTTPException(status_code=404, detail="السجل غير موجود / Scan not found")
 
-    mode = target_mode if target_mode in {"plagiarism", "ai"} else row["scan_mode"]
+    mode = target_mode if target_mode in {"plagiarism", "ai", "combined"} else row["scan_mode"]
     doc = parse_academic_structure(row["raw_text"], file_type=row["file_type"], page_count=row["page_count"])
     settings = _get_user_settings(user["username"])
 
-    if mode == "plagiarism":
+    if mode == "combined":
+        report = await aggregator.run_combined_scan(
+            doc=doc,
+            paper_title=row["paper_title"],
+            researcher_name=row["researcher_name"],
+            settings=settings,
+            exclude_scan_id=scan_id,
+        )
+    elif mode == "plagiarism":
         report = await aggregator.run_plagiarism_scan(
             doc=doc,
             paper_title=row["paper_title"],
@@ -581,8 +668,9 @@ def get_stats(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any
         repo_count = conn.execute("SELECT COUNT(*) AS c FROM internal_repository").fetchone()["c"]
 
     total_scans = len(rows)
-    plag_rows = [r for r in rows if r["scan_mode"] == "plagiarism" and r["similarity_index"] is not None]
-    ai_rows = [r for r in rows if r["scan_mode"] == "ai" and r["ai_indicator"] is not None]
+    plag_rows = [r for r in rows if r["scan_mode"] in {"plagiarism", "combined"} and r["similarity_index"] is not None]
+    ai_rows = [r for r in rows if r["scan_mode"] in {"ai", "combined"} and r["ai_indicator"] is not None]
+    combined_count = sum(1 for r in rows if r["scan_mode"] == "combined")
     avg_sim = round(sum(r["similarity_index"] for r in plag_rows) / len(plag_rows), 1) if plag_rows else 0.0
     avg_ai = round(sum(r["ai_indicator"] for r in ai_rows) / len(ai_rows), 1) if ai_rows else 0.0
     total_words = sum(r["word_count"] for r in rows)
@@ -594,6 +682,7 @@ def get_stats(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any
         "total_scans": total_scans,
         "plagiarism_scans": len(plag_rows),
         "ai_scans": len(ai_rows),
+        "combined_scans": combined_count,
         "average_similarity": avg_sim,
         "average_ai_indicator": avg_ai,
         "total_words_analyzed": total_words,

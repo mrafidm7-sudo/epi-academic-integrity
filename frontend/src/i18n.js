@@ -30,15 +30,19 @@ export const TRANSLATIONS = {
     navRepo: 'قاعدة البيانات الداخلية',
     navSettings: 'إعدادات الفحص والأمان',
     navInfo: 'معلومات المنصة',
-    // Dual Modes
+    // Triple Modes (Combined + Separate Plagiarism + Separate AI)
+    modeCombinedTitle: 'فحص شامل: الاستلال + الذكاء الاصطناعي معاً',
+    modeCombinedDesc:
+      'يفحص الملف مرة واحدة بكلا المحركين (الاستلال والتشابه العلمي + كشف الذكاء الاصطناعي) ويُخرج لك تقريراً واحداً شاملاً وموحّداً بضغطة زر.',
     modePlagTitle: 'فحص نسبة الاستلال والتشابه العلمي',
     modePlagDesc:
-      'فحص شامل للحرفي والجزئي والدلالي وإعادة الصياغة مقابل OpenAlex وCrossref وSemantic Scholar وDOAJ وOpenAIRE وarXiv والقاعدة الداخلية.',
+      'فحص مخصص للحرفي والجزئي والدلالي وإعادة الصياغة مقابل OpenAlex وCrossref وDOAJ وWikipedia والقاعدة الداخلية.',
     modeAiTitle: 'فحص نسبة الذكاء الاصطناعي المستخدم',
     modeAiDesc:
       'محرك مستقل يحلّل الخصائص الإحصائية وتباين الجمل والتراكيب اللغوية لكل فقرة بمعايرة منفصلة للعربية والإنجليزية.',
     selectedMode: 'الوضع المفعّل',
     selectMode: 'اختر هذا الفحص',
+    recommendedBadge: 'موحّد · الأسرع',
     // Upload
     uploadAndScan: 'رفع البحث وفحصه الآن',
     selectPdf: 'اختيار ملف PDF',
@@ -55,6 +59,7 @@ export const TRANSLATIONS = {
     consentInternal:
       'أوافق صراحةً على إدراج هذا البحث في قاعدة البيانات الداخلية للمنصة لأغراض المقارنة العلمية المستقبلية (اختياري — غير مفعّل افتراضياً لحماية خصوصيتك).',
     scanOptionsToggle: 'إعدادات واستثناءات الفحص',
+    startCombinedScan: 'بدء الفحص الشامل (الاستلال + الذكاء الاصطناعي معاً)',
     startPlagScan: 'بدء فحص الاستلال والتشابه',
     startAiScan: 'بدء فحص الذكاء الاصطناعي',
     scanningNow: 'جارٍ تشغيل محركات التحليل...',
@@ -93,6 +98,7 @@ export const TRANSLATIONS = {
     openReportBtn: 'عرض التقرير',
     searchPlaceholder: 'ابحث بعنوان البحث أو اسم الباحث...',
     allModes: 'جميع الفحوص',
+    combinedOnly: 'فحص شامل (الاستلال + AI)',
     plagOnly: 'فحص الاستلال',
     aiOnly: 'فحص الذكاء الاصطناعي',
   },
@@ -120,22 +126,26 @@ export const TRANSLATIONS = {
     // Nav
     navWorkspace: 'Analysis Workspace',
     navManagement: 'Archive & Governance',
-    navScanner: 'Home & Dual Scanner',
+    navScanner: 'Home & Smart Scanner',
     navHistory: 'Previous Scans',
     navReport: 'Detailed Report',
     navStats: 'Statistics & Benchmarks',
     navRepo: 'Internal Repository',
     navSettings: 'Scan Settings & Security',
     navInfo: 'Platform Info',
-    // Dual Modes
+    // Triple Modes
+    modeCombinedTitle: 'Combined Scan: Plagiarism + AI Together',
+    modeCombinedDesc:
+      'Scan your manuscript once across BOTH Plagiarism/Similarity engines and AI Content Detection to generate ONE unified comprehensive report.',
     modePlagTitle: 'Plagiarism & Similarity Check',
     modePlagDesc:
-      'Detects exact, partial, semantic, and paraphrased similarity across OpenAlex, Crossref, Semantic Scholar, DOAJ, OpenAIRE, arXiv, Wikipedia, and the internal repository.',
+      'Detects exact, partial, semantic, and paraphrased similarity across OpenAlex, Crossref, DOAJ, Wikipedia, and the internal repository.',
     modeAiTitle: 'AI Content Detection',
     modeAiDesc:
       'Independent stylometric and statistical analyzer estimating AI authorship probability per paragraph with separate Arabic and English calibration profiles.',
     selectedMode: 'Active Mode',
     selectMode: 'Select This Mode',
+    recommendedBadge: 'Unified · Fastest',
     // Upload
     uploadAndScan: 'Upload & Scan Paper',
     selectPdf: 'Select PDF File',
@@ -152,6 +162,7 @@ export const TRANSLATIONS = {
     consentInternal:
       'I explicitly consent to indexing this manuscript in the EPI Internal Repository for future similarity comparisons (optional — disabled by default for privacy).',
     scanOptionsToggle: 'Scan Settings & Exclusions',
+    startCombinedScan: 'Run Unified Scan (Plagiarism + AI Together)',
     startPlagScan: 'Run Plagiarism & Similarity Scan',
     startAiScan: 'Run Independent AI Detection Scan',
     scanningNow: 'Executing EPI Analysis Engines...',
@@ -190,6 +201,7 @@ export const TRANSLATIONS = {
     openReportBtn: 'Open Report',
     searchPlaceholder: 'Search by paper title or researcher...',
     allModes: 'All Scans',
+    combinedOnly: 'Combined (Plagiarism + AI)',
     plagOnly: 'Plagiarism Scans',
     aiOnly: 'AI Detection Scans',
   },
@@ -197,6 +209,21 @@ export const TRANSLATIONS = {
 
 export const SAMPLE_TEXTS = {
   ar: {
+    combined: {
+      title: 'أثر الذكاء الاصطناعي وأنظمة كشف الاستلال الإلكتروني في البحث العلمي المعاصر',
+      researcher: 'Dr. Mohammed Rafid',
+      text: `المقدمة
+في عالمنا المعاصر وفي ظل التطورات التكنولوجية المتسارعة، يلعب الذكاء الاصطناعي دوراً محورياً في تطوير التعليم العالي والبحث العلمي. علاوة على ذلك، من الجدير بالذكر أن هذه التقنيات تسهم بشكل كبير في تحسين كفاءة التحليل الأكاديمي وتوسيع آفاق المعرفة.
+
+الإطار النظري
+يُعرّف الذكاء الاصطناعي بأنه سلوك وخصائص معينة تتسم بها البرامج الحاسوبية تجعلها تحاكي القدرات الذهنية البشرية وأنماط عملها، ومن أهم هذه الخاصيات القدرة على التعلم والاستنتاج ورد الفعل على أوضاع لم تبرمج في الآلة.
+
+منهجية الدراسة الميدانية
+قام الباحث بتوزيع استبانة على العينة المبحوثة من 92 طالب دراسات عليا في ثلاث كليات جامعية خلال الفصل الدراسي الأول. وأظهر جدول 2 أن المتوسط الحسابي لقبول أدوات التحقق العلمي بلغ 4.18 بانحراف معياري 0.54 على مقياس ليكرت الخماسي.
+
+المراجع
+1. الحمادي، أ. (2024). أخلاقيات البحث العلمي والتحقق الرقمي. المجلة العربية للعلوم المعلوماتية.`,
+    },
     plagiarism: {
       title: 'أثر أنظمة كشف الاستلال الإلكتروني في تعزيز النزاهة الأكاديمية بالجامعات',
       researcher: 'Dr. Mohammed Rafid',
@@ -224,6 +251,21 @@ export const SAMPLE_TEXTS = {
     },
   },
   en: {
+    combined: {
+      title: 'Unified Academic Integrity Verification: Similarity and Generative AI Analysis',
+      researcher: 'Dr. Mohammed Rafid',
+      text: `Introduction
+In today's rapidly evolving academic landscape, artificial intelligence plays a pivotal role in transforming scientific communication. Furthermore, it is worth noting that automated language systems offer a comprehensive overview of multidisciplinary literature across universities.
+
+Background
+Artificial intelligence is the capability of computational systems to perform tasks typically associated with human intelligence, such as learning, reasoning, problem-solving, perception, and decision-making.
+
+Empirical Methodology
+In our laboratory benchmark (Table 3, n = 94 manuscripts, SD = 1.18, p < 0.01), we observed noisy formatting errors, uneven sentence rhythms, and domain-specific citations that clearly separated field research drafts from synthetic essays.
+
+References
+1. Priem, J., Piwowar, H., & Orr, R. (2022). OpenAlex: A fully-open index of scholarly works.`,
+    },
     plagiarism: {
       title: 'Open Academic Integrity Systems and Transformer-Based Similarity Verification',
       researcher: 'Dr. Mohammed Rafid',
